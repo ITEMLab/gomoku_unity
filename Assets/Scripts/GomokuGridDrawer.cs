@@ -7,12 +7,14 @@ using UnityEditor;
 [ExecuteAlways]
 public class GomokuGridDrawer : MonoBehaviour
 {
+    private const int FixedBoardSize = GomokuApiClient.FixedBoardSize;
+
     [Header("Board")]
     public RectTransform boardRect;
     public RectTransform lineParent;
 
     [Header("Grid Settings")]
-    public int boardSize = 9;
+    public int boardSize = FixedBoardSize;
     public float lineThickness = 3f;
     public Color lineColor = Color.black;
 
@@ -67,8 +69,7 @@ public class GomokuGridDrawer : MonoBehaviour
         if (boardRect == null || lineParent == null)
             return;
 
-        if (boardSize < 2)
-            boardSize = 2;
+        boardSize = FixedBoardSize;
 
         ClearOldLines();
 

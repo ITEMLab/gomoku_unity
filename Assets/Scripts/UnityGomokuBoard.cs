@@ -1,8 +1,11 @@
+using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
 
 public class UnityGomokuBoard : MonoBehaviour
 {
+    private const int FixedBoardSize = GomokuApiClient.FixedBoardSize;
+
     [Header("API")]
     public GomokuApiClient api;
     public bool useApi = false;
@@ -13,6 +16,7 @@ public class UnityGomokuBoard : MonoBehaviour
     public RectTransform previewStone;
     public GameObject resultPopup;
     public Text resultPopupText;
+    public GomokuGridDrawer gridDrawer;
 
     [Header("Prefabs")]
     public GameObject blackStonePrefab;
@@ -20,23 +24,34 @@ public class UnityGomokuBoard : MonoBehaviour
     public GameObject aiSuggestionPrefab;
 
     [Header("Settings")]
-    public int boardSize = 8;
+    public int boardSize = FixedBoardSize;
     public bool localAiMove = false;
     public bool resetOnStart = true;
+    public bool showApiSuggestionMarker = true;
+    public bool showOpponentLastMoveMarker = true;
+    public float opponentLastMoveMarkerSize = 18f;
+    public Color opponentLastMoveMarkerOuterColor = new Color(0.02f, 0.02f, 0.02f, 0.95f);
+    public Color opponentLastMoveMarkerInnerColor = new Color(1f, 0.22f, 0.08f, 0.95f);
     public string gameStatus = "Playing";
 
     private GameObject suggestionMarker;
+    private GameObject opponentLastMoveMarker;
     private int[] localBoard;
     private int localCurrentPlayer = 1;
     private bool localGameOver;
+    private int localLastMove = -1;
+    private readonly List<int> localMoveHistory = new List<int>();
 
     void Start()
     {
+        ResolveGridDrawer();
+        ApplyBoardSize(FixedBoardSize);
+
         if (api != null)
         {
             api.OnBoardUpdated += RenderBoard;
             api.OnSuggestionReceived += RenderSuggestion;
-            api.boardSize = boardSize;
+            api.boardSize = FixedBoardSize;
         }
 
         if (useApi && api != null)
@@ -75,16 +90,54 @@ public class UnityGomokuBoard : MonoBehaviour
         }
     }
 
+    public void RequestMoveEvaluation(int row, int col, System.Action<GomokuApiClient.SuggestionResponse> onSuccess, float suggestionWinRate = -1f, bool requestText = false)
+    {
+        if (useApi && api != null)
+            api.RequestMoveEvaluation(row, col, onSuccess, suggestionWinRate, requestText);
+    }
+
+    public bool IsHumanTurn
+    {
+        get
+        {
+            if (useApi && api != null)
+                return api.IsHumanTurn();
+
+            return true;
+        }
+    }
+
+    public bool TryUndoLastMove()
+    {
+        ClearSuggestionMarker();
+
+        if (useApi && api != null)
+        {
+            bool undone = api.TryUndoLastMove();
+            if (undone)
+            {
+                gameStatus = "Playing";
+                SetResultPopup(false, "");
+            }
+
+            return undone;
+        }
+
+        return TryUndoLocalLastMove();
+    }
+
     public void NewGame()
     {
         gameStatus = "Playing";
+        localLastMove = -1;
+        ClearOpponentLastMoveMarker();
         SetResultPopup(false, "");
         if (previewStone != null)
             previewStone.gameObject.SetActive(false);
 
         if (useApi && api != null)
         {
-            api.boardSize = boardSize;
+            api.boardSize = FixedBoardSize;
             api.NewGame();
             return;
         }
@@ -98,24 +151,26 @@ public class UnityGomokuBoard : MonoBehaviour
         System.Array.Clear(localBoard, 0, localBoard.Length);
         localCurrentPlayer = 1;
         localGameOver = false;
+        localLastMove = -1;
+        localMoveHistory.Clear();
         gameStatus = "Playing";
+        ClearOpponentLastMoveMarker();
         SetResultPopup(false, "");
         RenderLocalBoard();
     }
 
     private void RenderBoard(GomokuApiClient.BoardResponse res)
     {
-        ClearStones();
-
         if (res.board == null)
             return;
 
-        if (res.cols > 1)
-            boardSize = res.cols;
+        ApplyBoardSize(FixedBoardSize);
+        ClearStones();
 
         gameStatus = FormatGameStatus(res.game_over, res.winner);
 
-        for (int i = 0; i < res.board.Length; i++)
+        int cellCount = Mathf.Min(res.board.Length, boardSize * boardSize);
+        for (int i = 0; i < cellCount; i++)
         {
             int value = res.board[i];
 
@@ -126,6 +181,9 @@ public class UnityGomokuBoard : MonoBehaviour
             int col = i % boardSize;
 
             GameObject prefab = value == 1 ? blackStonePrefab : whiteStonePrefab;
+            if (prefab == null || stonesParent == null)
+                continue;
+
             GameObject stone = Instantiate(prefab, stonesParent);
 
             RectTransform rt = stone.GetComponent<RectTransform>();
@@ -141,21 +199,66 @@ public class UnityGomokuBoard : MonoBehaviour
         {
             SetResultPopup(false, "");
         }
+
+        UpdateOpponentLastMoveMarker(res);
     }
 
     private void RenderSuggestion(GomokuApiClient.SuggestionResponse res)
     {
-        if (aiSuggestionPrefab == null)
+        if (!showApiSuggestionMarker || aiSuggestionPrefab == null || stonesParent == null)
+        {
+            ClearSuggestionMarker();
             return;
+        }
 
-        if (suggestionMarker != null)
-            Destroy(suggestionMarker);
+        ClearSuggestionMarker();
 
         suggestionMarker = Instantiate(aiSuggestionPrefab, stonesParent);
         RectTransform rt = suggestionMarker.GetComponent<RectTransform>();
         rt.anchoredPosition = CellToAnchoredPosition(res.row, res.col);
 
         Debug.Log($"AI suggestion: row={res.row}, col={res.col}, win_rate={res.win_rate}");
+    }
+
+    public void ClearSuggestionMarker()
+    {
+        if (suggestionMarker != null)
+            Destroy(suggestionMarker);
+
+        suggestionMarker = null;
+    }
+
+    public void ClearOpponentLastMoveMarker()
+    {
+        if (opponentLastMoveMarker != null)
+            Destroy(opponentLastMoveMarker);
+
+        opponentLastMoveMarker = null;
+    }
+
+    private void ApplyBoardSize(int size)
+    {
+        size = FixedBoardSize;
+        bool changed = boardSize != size;
+        boardSize = size;
+
+        if (api != null)
+            api.boardSize = size;
+
+        ResolveGridDrawer();
+        if (gridDrawer != null && (changed || gridDrawer.boardSize != size))
+        {
+            gridDrawer.boardSize = size;
+            gridDrawer.DrawGrid();
+        }
+    }
+
+    private void ResolveGridDrawer()
+    {
+        if (gridDrawer != null)
+            return;
+
+        gridDrawer = FindFirstObjectByType<GomokuGridDrawer>();
     }
 
     public Vector2 CellToAnchoredPosition(int row, int col)
@@ -220,6 +323,8 @@ public class UnityGomokuBoard : MonoBehaviour
         }
 
         localBoard[index] = localCurrentPlayer;
+        localLastMove = index;
+        localMoveHistory.Add(index);
         RenderLocalBoard();
 
         if (HasFiveInRow(row, col, localCurrentPlayer))
@@ -232,6 +337,31 @@ public class UnityGomokuBoard : MonoBehaviour
         }
 
         localCurrentPlayer = localCurrentPlayer == 1 ? 2 : 1;
+    }
+
+    private bool TryUndoLocalLastMove()
+    {
+        EnsureLocalBoard();
+        if (localMoveHistory.Count == 0)
+            return false;
+
+        int lastIndex = localMoveHistory[localMoveHistory.Count - 1];
+        localMoveHistory.RemoveAt(localMoveHistory.Count - 1);
+
+        int undonePlayer = 1;
+        if (lastIndex >= 0 && lastIndex < localBoard.Length)
+        {
+            undonePlayer = localBoard[lastIndex] != 0 ? localBoard[lastIndex] : 1;
+            localBoard[lastIndex] = 0;
+        }
+
+        localCurrentPlayer = undonePlayer;
+        localGameOver = false;
+        localLastMove = localMoveHistory.Count > 0 ? localMoveHistory[localMoveHistory.Count - 1] : -1;
+        gameStatus = "Playing";
+        SetResultPopup(false, "");
+        RenderLocalBoard();
+        return true;
     }
 
     private void RenderLocalBoard()
@@ -258,6 +388,89 @@ public class UnityGomokuBoard : MonoBehaviour
             RectTransform rt = stone.GetComponent<RectTransform>();
             rt.anchoredPosition = CellToAnchoredPosition(row, col);
         }
+
+        UpdateLocalOpponentLastMoveMarker();
+    }
+
+    private void UpdateOpponentLastMoveMarker(GomokuApiClient.BoardResponse res)
+    {
+        ClearOpponentLastMoveMarker();
+
+        if (!showOpponentLastMoveMarker || res == null || res.board == null || res.last_move < 0)
+            return;
+
+        int cellCount = Mathf.Min(res.board.Length, boardSize * boardSize);
+        if (res.last_move >= cellCount)
+            return;
+
+        int opponentPlayer = api != null ? api.aiPlayer : 2;
+        if (res.board[res.last_move] != opponentPlayer)
+            return;
+
+        int row = res.last_move / boardSize;
+        int col = res.last_move % boardSize;
+        CreateOrUpdateOpponentLastMoveMarker(row, col);
+    }
+
+    private void UpdateLocalOpponentLastMoveMarker()
+    {
+        ClearOpponentLastMoveMarker();
+
+        if (!showOpponentLastMoveMarker || localBoard == null || localLastMove < 0 || localLastMove >= localBoard.Length)
+            return;
+
+        if (localBoard[localLastMove] != 2)
+            return;
+
+        int row = localLastMove / boardSize;
+        int col = localLastMove % boardSize;
+        CreateOrUpdateOpponentLastMoveMarker(row, col);
+    }
+
+    private void CreateOrUpdateOpponentLastMoveMarker(int row, int col)
+    {
+        if (stonesParent == null)
+            return;
+
+        if (opponentLastMoveMarker == null)
+        {
+            opponentLastMoveMarker = new GameObject("OpponentLastMoveMarker", typeof(RectTransform), typeof(CanvasRenderer), typeof(CircleGraphic));
+            opponentLastMoveMarker.transform.SetParent(stonesParent, false);
+
+            GameObject dotObject = new GameObject("Dot", typeof(RectTransform), typeof(CanvasRenderer), typeof(CircleGraphic));
+            dotObject.transform.SetParent(opponentLastMoveMarker.transform, false);
+        }
+
+        float outerSize = Mathf.Max(8f, opponentLastMoveMarkerSize);
+        RectTransform outerRect = opponentLastMoveMarker.GetComponent<RectTransform>();
+        outerRect.anchorMin = new Vector2(0.5f, 0.5f);
+        outerRect.anchorMax = new Vector2(0.5f, 0.5f);
+        outerRect.pivot = new Vector2(0.5f, 0.5f);
+        outerRect.sizeDelta = new Vector2(outerSize, outerSize);
+        outerRect.anchoredPosition = CellToAnchoredPosition(row, col);
+
+        CircleGraphic outerGraphic = opponentLastMoveMarker.GetComponent<CircleGraphic>();
+        outerGraphic.raycastTarget = false;
+        outerGraphic.color = opponentLastMoveMarkerOuterColor;
+
+        Transform dot = opponentLastMoveMarker.transform.Find("Dot");
+        if (dot != null)
+        {
+            RectTransform dotRect = dot.GetComponent<RectTransform>();
+            dotRect.anchorMin = new Vector2(0.5f, 0.5f);
+            dotRect.anchorMax = new Vector2(0.5f, 0.5f);
+            dotRect.pivot = new Vector2(0.5f, 0.5f);
+            dotRect.anchoredPosition = Vector2.zero;
+            float innerSize = outerSize * 0.58f;
+            dotRect.sizeDelta = new Vector2(innerSize, innerSize);
+
+            CircleGraphic dotGraphic = dot.GetComponent<CircleGraphic>();
+            dotGraphic.raycastTarget = false;
+            dotGraphic.color = opponentLastMoveMarkerInnerColor;
+        }
+
+        opponentLastMoveMarker.transform.SetAsLastSibling();
+        opponentLastMoveMarker.SetActive(true);
     }
 
     private bool HasFiveInRow(int row, int col, int player)
@@ -309,6 +522,7 @@ public class UnityGomokuBoard : MonoBehaviour
         }
 
         suggestionMarker = null;
+        opponentLastMoveMarker = null;
     }
 
     private string FormatGameStatus(bool gameOver, int winner)
@@ -316,10 +530,13 @@ public class UnityGomokuBoard : MonoBehaviour
         if (!gameOver)
             return "Playing";
 
-        if (winner == 1)
+        int human = api != null ? api.humanPlayer : 1;
+        int aiPlayer = api != null ? api.aiPlayer : 2;
+
+        if (winner == human)
             return "Human wins";
 
-        if (winner == 2)
+        if (winner == aiPlayer)
             return "AI wins";
 
         return "Draw";

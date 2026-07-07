@@ -10,6 +10,8 @@ public static class GomokuHapticSceneSetup
 {
     private const string ScenePath = "Assets/3DSystems/HapticsDirect/FeaturesScenes/GomokuHapticScene.unity";
     private const string PrefabFolder = "Assets/Gomoku/Prefabs";
+    private const int BoardSize = GomokuApiClient.FixedBoardSize;
+    private const float BoardPanelSize = 620f;
 
     [MenuItem("Tools/Gomoku/Setup Haptic Gomoku Scene")]
     public static void SetupScene()
@@ -54,7 +56,7 @@ public static class GomokuHapticSceneSetup
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = new Vector2(220f, 0f);
-        panelRect.sizeDelta = new Vector2(720f, 720f);
+        panelRect.sizeDelta = new Vector2(BoardPanelSize, BoardPanelSize);
         panel.GetComponent<Image>().color = new Color(0.78f, 0.57f, 0.31f, 1f);
 
         GameObject lines = CreateUiObject("GridLines", panelRect);
@@ -70,7 +72,7 @@ public static class GomokuHapticSceneSetup
         previewRect.pivot = new Vector2(0.5f, 0.5f);
         previewRect.sizeDelta = new Vector2(42f, 42f);
         CircleGraphic previewGraphic = preview.GetComponent<CircleGraphic>();
-        previewGraphic.color = new Color(0f, 0f, 0f, 0.35f);
+        previewGraphic.color = new Color(0.02f, 0.02f, 0.02f, 0.58f);
         preview.SetActive(false);
 
         GameObject statusObject = CreateUiObject("PhantomTouchStatusText", canvasRect, typeof(Text));
@@ -86,10 +88,14 @@ public static class GomokuHapticSceneSetup
         statusText.lineSpacing = 1.02f;
         statusText.alignment = TextAnchor.UpperLeft;
         statusText.color = Color.white;
+        statusText.horizontalOverflow = HorizontalWrapMode.Overflow;
+        statusText.verticalOverflow = VerticalWrapMode.Overflow;
         statusText.raycastTarget = false;
         statusText.text =
             "Phantom Touch: CHECKING\n" +
             "Gomoku AI: CHECKING\n" +
+            "AI Engine: CHECKING\n" +
+            "AI URL: http://127.0.0.1:5000\n" +
             "Game: Playing\n" +
             "Mode: 1 Manual\n" +
             "Assist: --\n" +
@@ -98,7 +104,37 @@ public static class GomokuHapticSceneSetup
             "Calibration 2 bottom-right: --\n" +
             "Calibration 3 top-right: --\n" +
             "Calibration 4 top-left: --\n" +
-            "Next: 1   Modes: 1/2/3   New: N/Button 2   Calib Reset: R";
+            "Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R";
+
+        GameObject xaiPanel = CreateUiObject("SharedXAITextPanel", canvasRect, typeof(Image));
+        RectTransform xaiPanelRect = xaiPanel.GetComponent<RectTransform>();
+        xaiPanelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        xaiPanelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        xaiPanelRect.pivot = new Vector2(1f, 1f);
+        xaiPanelRect.anchoredPosition = new Vector2(220f - BoardPanelSize * 0.5f - 24f, BoardPanelSize * 0.5f);
+        xaiPanelRect.sizeDelta = new Vector2(150f, 58f);
+        Image xaiPanelImage = xaiPanel.GetComponent<Image>();
+        xaiPanelImage.color = new Color(0.02f, 0.025f, 0.03f, 0.9f);
+        xaiPanelImage.raycastTarget = false;
+
+        GameObject xaiTextObject = CreateUiObject("Text", xaiPanelRect, typeof(Text));
+        RectTransform xaiTextRect = xaiTextObject.GetComponent<RectTransform>();
+        xaiTextRect.anchorMin = Vector2.zero;
+        xaiTextRect.anchorMax = Vector2.one;
+        xaiTextRect.offsetMin = new Vector2(20f, 18f);
+        xaiTextRect.offsetMax = new Vector2(-20f, -18f);
+        Text xaiText = xaiTextObject.GetComponent<Text>();
+        xaiText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        xaiText.fontSize = 20;
+        xaiText.lineSpacing = 1.08f;
+        xaiText.alignment = TextAnchor.UpperLeft;
+        xaiText.color = Color.white;
+        xaiText.supportRichText = true;
+        xaiText.horizontalOverflow = HorizontalWrapMode.Wrap;
+        xaiText.verticalOverflow = VerticalWrapMode.Truncate;
+        xaiText.raycastTarget = false;
+        xaiText.text = "";
+        xaiPanel.SetActive(false);
 
         GameObject resultPopup = CreateUiObject("ResultPopup", canvasRect, typeof(Image));
         RectTransform resultPopupRect = resultPopup.GetComponent<RectTransform>();
@@ -150,7 +186,9 @@ public static class GomokuHapticSceneSetup
 
         GameObject apiObject = new GameObject("GomokuApiClient");
         GomokuApiClient api = apiObject.AddComponent<GomokuApiClient>();
-        api.boardSize = 8;
+        api.serverUrl = "http://127.0.0.1:5000";
+        api.apiMode = GomokuApiClient.ApiMode.RapfiStateless;
+        api.boardSize = BoardSize;
 
         GameObject boardObject = new GameObject("UnityGomokuBoard");
         UnityGomokuBoard board = boardObject.AddComponent<UnityGomokuBoard>();
@@ -164,17 +202,22 @@ public static class GomokuHapticSceneSetup
         board.blackStonePrefab = blackStonePrefab;
         board.whiteStonePrefab = whiteStonePrefab;
         board.aiSuggestionPrefab = suggestionPrefab;
-        board.boardSize = 8;
+        board.boardSize = BoardSize;
         board.resetOnStart = true;
+        board.showOpponentLastMoveMarker = true;
+        board.opponentLastMoveMarkerSize = 18f;
+        board.opponentLastMoveMarkerOuterColor = new Color(0.02f, 0.02f, 0.02f, 0.95f);
+        board.opponentLastMoveMarkerInnerColor = new Color(1f, 0.22f, 0.08f, 0.95f);
 
         GameObject drawerObject = new GameObject("GomokuGridDrawer");
         GomokuGridDrawer drawer = drawerObject.AddComponent<GomokuGridDrawer>();
         drawer.boardRect = panelRect;
         drawer.lineParent = lines.GetComponent<RectTransform>();
-        drawer.boardSize = 8;
+        drawer.boardSize = BoardSize;
         drawer.lineThickness = 3f;
         drawer.lineColor = new Color(0.1f, 0.06f, 0.025f, 1f);
         drawer.DrawGrid();
+        board.gridDrawer = drawer;
 
         GameObject virtualTouchObject = new GameObject("PhantomVirtualTouch");
         PhantomVirtualTouchToGomoku virtualTouch = virtualTouchObject.AddComponent<PhantomVirtualTouchToGomoku>();
@@ -184,12 +227,25 @@ public static class GomokuHapticSceneSetup
         virtualTouch.stylusTip = FindStylusTip(hapticPlugin);
         virtualTouch.useHapticButton = true;
         virtualTouch.hapticButtonIndex = 0;
+        virtualTouch.hideHapticVisuals = true;
         virtualTouch.manualModeKey = KeyCode.Alpha1;
         virtualTouch.aiAssistModeKey = KeyCode.Alpha2;
         virtualTouch.remoteControlModeKey = KeyCode.Alpha3;
+        virtualTouch.sharedXaiModeKey = KeyCode.Alpha4;
+        virtualTouch.xaiBlockModeKey = KeyCode.Alpha5;
+        virtualTouch.xaiAttractModeKey = KeyCode.Alpha6;
+        virtualTouch.xaiHapticBlockModeKey = KeyCode.Alpha7;
+        virtualTouch.xaiHapticAttractModeKey = KeyCode.Alpha8;
+        virtualTouch.xaiForceVisualizationToggleKey = KeyCode.F;
+        virtualTouch.xaiMoveMarkerToggleKey = KeyCode.C;
         virtualTouch.resetCalibrationAltKey = KeyCode.Backspace;
+        virtualTouch.showCalibrationMarkers = false;
         virtualTouch.aiServerUrl = api.serverUrl;
         virtualTouch.calibrationPrefsKey = "PhantomTouchGomokuCalibration";
+        virtualTouch.usePressPositionStabilization = true;
+        virtualTouch.pressSampleWindowSeconds = 0.22f;
+        virtualTouch.pressMinimumSamples = 3;
+        virtualTouch.pressOutlierDistance = 0.006f;
         virtualTouch.assistSnapDistance = 0.012f;
         virtualTouch.assistSpringMagnitude = 0.008f;
         virtualTouch.remoteSpringMagnitude = 0.035f;
@@ -206,14 +262,39 @@ public static class GomokuHapticSceneSetup
         virtualTouch.remoteMaxMoveSeconds = 8.0f;
         virtualTouch.lockRemoteStylusVisualRotation = true;
         virtualTouch.remoteStylusEulerAngles = Vector3.zero;
+        virtualTouch.xaiGuideBaseForce = 0.004f;
+        virtualTouch.xaiGuideMaxForce = 0.018f;
+        virtualTouch.xaiGuideRangeCells = 3.0f;
+        virtualTouch.xaiGuideStopCells = 0.3f;
+        virtualTouch.xaiGuideSmoothingSeconds = 0.18f;
+        virtualTouch.xaiBlockMaxForce = 0.032f;
+        virtualTouch.xaiBlockRangeCells = 1.35f;
+        virtualTouch.xaiBlockAnchorLeadCells = 0.85f;
+        virtualTouch.xaiConfidenceMinForceMultiplier = 0.45f;
+        virtualTouch.xaiConfidenceMaxForceMultiplier = 1f;
+        virtualTouch.xaiAttractMaxForce = virtualTouch.xaiBlockMaxForce;
+        virtualTouch.xaiAttractMinForce = 0f;
+        virtualTouch.xaiAttractRangeCells = 8.0f;
+        virtualTouch.xaiAttractCaptureCells = virtualTouch.xaiAttractRangeCells;
+        virtualTouch.xaiAttractNonlinearGain = 1f;
+        virtualTouch.xaiAttractStopCells = 0.04f;
+        virtualTouch.xaiAttractAnchorLeadCells = virtualTouch.xaiBlockAnchorLeadCells;
+        virtualTouch.xaiAttractStabilityCells = 0.18f;
+        virtualTouch.xaiForceVectorThickness = 7f;
+        virtualTouch.xaiAiMarkerSize = 74f;
+        virtualTouch.xaiUserMarkerSize = 74f;
+        virtualTouch.xaiMarkerStatsFontSize = 16;
+        virtualTouch.xaiPanel = xaiPanel;
+        virtualTouch.xaiPanelText = xaiText;
         virtualTouch.showDebugUI = false;
         virtualTouch.statusText = statusText;
         virtualTouch.popupNewGameButton = popupNewGameButton;
+        HideHapticVisualRenderers(hapticPlugin);
 
         CreateEventSystem();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
-        Debug.Log("[GomokuSetup] GomokuHapticScene setup complete: 8x8 board, Flask AI play, Phantom button calibration.");
+        Debug.Log($"[GomokuSetup] GomokuHapticScene setup complete: {BoardSize}x{BoardSize} board, Rapfi Flask AI play, Phantom button calibration.");
     }
 
     private static Transform FindStylusTip(HapticPlugin plugin)
@@ -228,6 +309,28 @@ public static class GomokuHapticSceneSetup
             return plugin.CollisionMesh.transform;
 
         return plugin.transform;
+    }
+
+    private static void HideHapticVisualRenderers(HapticPlugin plugin)
+    {
+        if (plugin == null)
+            return;
+
+        if (plugin.VisualizationMesh != null)
+            DisableRenderersUnder(plugin.VisualizationMesh.transform.root);
+
+        if (plugin.CollisionMesh != null)
+            DisableRenderersUnder(plugin.CollisionMesh.transform);
+    }
+
+    private static void DisableRenderersUnder(Transform root)
+    {
+        if (root == null)
+            return;
+
+        Renderer[] renderers = root.GetComponentsInChildren<Renderer>(true);
+        for (int i = 0; i < renderers.Length; i++)
+            renderers[i].enabled = false;
     }
 
     private static void CreateEventSystem()

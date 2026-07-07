@@ -1202,7 +1202,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CircleGraphic
   m_Material: {fileID: 0}
-  m_Color: {r: 0, g: 0, b: 0, a: 0.35}
+  m_Color: {r: 0.02, g: 0.02, b: 0.02, a: 0.58}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1251,10 +1251,16 @@ MonoBehaviour:
   hapticPlugin: {fileID: 82121731}
   useHapticButton: 1
   hapticButtonIndex: 0
+  hideHapticVisuals: 1
   unityBoard: {fileID: 2009422182}
   manualModeKey: 49
   aiAssistModeKey: 50
   remoteControlModeKey: 51
+  sharedXaiModeKey: 52
+  xaiBlockModeKey: 53
+  xaiAttractModeKey: 54
+  xaiHapticBlockModeKey: 55
+  xaiHapticAttractModeKey: 56
   virtualTouchKey: 32
   resetCalibrationKey: 114
   resetCalibrationAltKey: 8
@@ -1262,14 +1268,19 @@ MonoBehaviour:
   newGameKey: 110
   autoStartCalibration: 1
   markerSize: 0.02
+  showCalibrationMarkers: 0
   showDebugUI: 0
   statusText: {fileID: 1639831151}
   popupNewGameButton: {fileID: 1789594024}
-  aiServerUrl: http://163.180.160.225:5000
+  aiServerUrl: http://127.0.0.1:5000
   aiStatusCheckInterval: 2
   calibrationPrefsKey: PhantomTouchGomokuCalibration
   startupInputDelay: 1
   touchDebounceSeconds: 0.45
+  usePressPositionStabilization: 1
+  pressSampleWindowSeconds: 0.22
+  pressMinimumSamples: 3
+  pressOutlierDistance: 0.006
   assistSnapDistance: 0.012
   assistSpringMagnitude: 0.008
   remoteSpringMagnitude: 0.035
@@ -1434,7 +1445,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuGridDrawer
   boardRect: {fileID: 1247089034}
   lineParent: {fileID: 441002115}
-  boardSize: 8
+  boardSize: 12
   lineThickness: 3
   lineColor: {r: 0.1, g: 0.06, b: 0.025, a: 1}
 --- !u!4 &818163553
@@ -1731,7 +1742,7 @@ RectTransform:
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
   m_AnchoredPosition: {x: 220, y: 0}
-  m_SizeDelta: {x: 720, y: 720}
+  m_SizeDelta: {x: 620, y: 620}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1247089035
 MonoBehaviour:
@@ -2146,7 +2157,7 @@ MeshRenderer:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1513181982}
-  m_Enabled: 1
+  m_Enabled: 0
   m_CastShadows: 1
   m_ReceiveShadows: 1
   m_DynamicOccludee: 1
@@ -2428,7 +2439,7 @@ MonoBehaviour:
     Calibration
     4 top-left: --
 
-    Next: 1   Modes: 1/2   New: N/Button 2   Calib Reset: R'
+    Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R'
 --- !u!1 &1789594023
 GameObject:
   m_ObjectHideFlags: 0
@@ -2779,7 +2790,8 @@ MonoBehaviour:
   blackStonePrefab: {fileID: 579029536502821205, guid: b7f6a46905cf069469c4b6d8e029c742, type: 3}
   whiteStonePrefab: {fileID: 8019846267180406937, guid: d24de594d4a020a4aa85986c8bfc26bf, type: 3}
   aiSuggestionPrefab: {fileID: 525827001865909582, guid: 5c69aa6cd32431144b8ff02a2db76029, type: 3}
-  boardSize: 8
+  gridDrawer: {fileID: 818163552}
+  boardSize: 12
   localAiMove: 0
   resetOnStart: 1
   gameStatus: Playing
@@ -2827,9 +2839,13 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 80b582fb956f77e4ab70e13a5111a91c, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::GomokuApiClient
-  serverUrl: http://163.180.160.225:5000
-  boardSize: 8
+  serverUrl: http://127.0.0.1:5000
+  apiMode: 0
+  boardSize: 12
   playout: 400
+  humanPlayer: 1
+  aiPlayer: 2
+  nInRow: 5
 --- !u!4 &2053870629
 Transform:
   m_ObjectHideFlags: 0
