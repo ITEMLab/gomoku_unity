@@ -1275,6 +1275,8 @@ MonoBehaviour:
   consoleStatusLogInterval: 2
   statusText: {fileID: 1639831151}
   popupNewGameButton: {fileID: 1789594024}
+  showScreenControlButtons: 0
+  controlButtonsPanel: {fileID: 0}
   aiServerUrl: http://127.0.0.1:5000
   aiStatusCheckInterval: 2
   calibrationPrefsKey: PhantomTouchGomokuCalibration

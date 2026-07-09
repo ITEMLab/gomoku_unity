@@ -283,6 +283,34 @@ public class UnityGomokuBoard : MonoBehaviour
         return new Vector2Int(col, row);
     }
 
+    public bool TryScreenPointToCell(Vector2 screenPosition, Camera eventCamera, out Vector2Int cell, out Vector2 uv)
+    {
+        cell = Vector2Int.zero;
+        uv = Vector2.zero;
+
+        if (boardRect == null)
+            return false;
+
+        if (!RectTransformUtility.ScreenPointToLocalPointInRectangle(boardRect, screenPosition, eventCamera, out Vector2 localPoint))
+            return false;
+
+        Rect rect = boardRect.rect;
+        if (rect.width <= 0f || rect.height <= 0f)
+            return false;
+
+        uv = new Vector2(
+            (localPoint.x - rect.xMin) / rect.width,
+            (localPoint.y - rect.yMin) / rect.height);
+
+        if (uv.x < 0f || uv.x > 1f || uv.y < 0f || uv.y > 1f)
+            return false;
+
+        uv.x = Mathf.Clamp01(uv.x);
+        uv.y = Mathf.Clamp01(uv.y);
+        cell = UVToCell(uv);
+        return true;
+    }
+
     public void ShowPreviewByCell(int row, int col, bool valid)
     {
         if (previewStone == null)

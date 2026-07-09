@@ -1202,7 +1202,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CircleGraphic
   m_Material: {fileID: 0}
-  m_Color: {r: 0.02, g: 0.02, b: 0.02, a: 0.58}
+  m_Color: {r: 0.45, g: 0.45, b: 0.45, a: 0.55}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -1251,6 +1251,8 @@ MonoBehaviour:
   hapticPlugin: {fileID: 82121731}
   useHapticButton: 1
   hapticButtonIndex: 0
+  stylusLowerButtonTouchEnabled: 0
+  stylusLowerButtonIndex: 1
   hideHapticVisuals: 1
   unityBoard: {fileID: 2009422182}
   manualModeKey: 49
@@ -1261,22 +1263,34 @@ MonoBehaviour:
   xaiAttractModeKey: 54
   xaiHapticBlockModeKey: 55
   xaiHapticAttractModeKey: 56
-  virtualTouchKey: 32
+  xaiForceVisualizationToggleKey: 102
+  xaiMoveMarkerToggleKey: 99
+  virtualTouchKey: 116
+  shadowToggleKey: 115
   resetCalibrationKey: 114
   resetCalibrationAltKey: 8
-  suggestKey: 115
   newGameKey: 110
   autoStartCalibration: 1
   markerSize: 0.02
   showCalibrationMarkers: 0
   showDebugUI: 0
+  showStatusText: 1
+  logStatusToConsole: 0
+  consoleStatusLogInterval: 2
   statusText: {fileID: 1639831151}
   popupNewGameButton: {fileID: 1789594024}
+  showScreenControlButtons: 1
+  controlButtonsPanel: {fileID: 0}
+  stylusShadowVisible: 1
+  stylusShadowColor: {r: 0.45, g: 0.45, b: 0.45, a: 0.55}
+  stylusShadowSize: 42
   aiServerUrl: http://127.0.0.1:5000
   aiStatusCheckInterval: 2
   calibrationPrefsKey: PhantomTouchGomokuCalibration
+  enableScreenTouchInput: 1
   startupInputDelay: 1
   touchDebounceSeconds: 0.45
+  undoDebounceSeconds: 0.3
   usePressPositionStabilization: 1
   pressSampleWindowSeconds: 0.22
   pressMinimumSamples: 3
@@ -2439,7 +2453,11 @@ MonoBehaviour:
     Calibration
     4 top-left: --
 
-    Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R'
+    Stylus lower button: PLACE OFF
+
+    Stylus shadow: OFF
+
+    Next: 1   Board touch/click: place   T: stylus option   S: shadow   Modes: 1/2/3/4/5/6/7/8'
 --- !u!1 &1789594023
 GameObject:
   m_ObjectHideFlags: 0

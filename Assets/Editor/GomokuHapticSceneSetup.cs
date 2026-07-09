@@ -1,6 +1,7 @@
 using System.IO;
 using System.Collections.Generic;
 using UnityEditor;
+using UnityEditor.Events;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.EventSystems;
@@ -72,7 +73,7 @@ public static class GomokuHapticSceneSetup
         previewRect.pivot = new Vector2(0.5f, 0.5f);
         previewRect.sizeDelta = new Vector2(42f, 42f);
         CircleGraphic previewGraphic = preview.GetComponent<CircleGraphic>();
-        previewGraphic.color = new Color(0.02f, 0.02f, 0.02f, 0.58f);
+        previewGraphic.color = new Color(0.45f, 0.45f, 0.45f, 0.55f);
         preview.SetActive(false);
 
         GameObject statusObject = CreateUiObject("PhantomTouchStatusText", canvasRect, typeof(Text));
@@ -104,7 +105,9 @@ public static class GomokuHapticSceneSetup
             "Calibration 2 bottom-right: --\n" +
             "Calibration 3 top-right: --\n" +
             "Calibration 4 top-left: --\n" +
-            "Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R";
+            "Stylus lower button: PLACE OFF\n" +
+            "Stylus shadow: OFF\n" +
+            "Next: 1   Board touch/click: place   T: stylus option   S: shadow   Modes: 1/2/3/4/5/6/7/8";
 
         GameObject xaiPanel = CreateUiObject("SharedXAITextPanel", canvasRect, typeof(Image));
         RectTransform xaiPanelRect = xaiPanel.GetComponent<RectTransform>();
@@ -227,6 +230,8 @@ public static class GomokuHapticSceneSetup
         virtualTouch.stylusTip = FindStylusTip(hapticPlugin);
         virtualTouch.useHapticButton = true;
         virtualTouch.hapticButtonIndex = 0;
+        virtualTouch.stylusLowerButtonTouchEnabled = false;
+        virtualTouch.stylusLowerButtonIndex = 1;
         virtualTouch.hideHapticVisuals = true;
         virtualTouch.manualModeKey = KeyCode.Alpha1;
         virtualTouch.aiAssistModeKey = KeyCode.Alpha2;
@@ -238,10 +243,16 @@ public static class GomokuHapticSceneSetup
         virtualTouch.xaiHapticAttractModeKey = KeyCode.Alpha8;
         virtualTouch.xaiForceVisualizationToggleKey = KeyCode.F;
         virtualTouch.xaiMoveMarkerToggleKey = KeyCode.C;
+        virtualTouch.virtualTouchKey = KeyCode.T;
+        virtualTouch.shadowToggleKey = KeyCode.S;
         virtualTouch.resetCalibrationAltKey = KeyCode.Backspace;
         virtualTouch.showCalibrationMarkers = false;
         virtualTouch.aiServerUrl = api.serverUrl;
         virtualTouch.calibrationPrefsKey = "PhantomTouchGomokuCalibration";
+        virtualTouch.enableScreenTouchInput = true;
+        virtualTouch.stylusShadowVisible = true;
+        virtualTouch.stylusShadowColor = new Color(0.45f, 0.45f, 0.45f, 0.55f);
+        virtualTouch.stylusShadowSize = 42f;
         virtualTouch.usePressPositionStabilization = true;
         virtualTouch.pressSampleWindowSeconds = 0.22f;
         virtualTouch.pressMinimumSamples = 3;
@@ -267,9 +278,9 @@ public static class GomokuHapticSceneSetup
         virtualTouch.xaiGuideRangeCells = 3.0f;
         virtualTouch.xaiGuideStopCells = 0.3f;
         virtualTouch.xaiGuideSmoothingSeconds = 0.18f;
-        virtualTouch.xaiBlockMaxForce = 0.032f;
-        virtualTouch.xaiBlockRangeCells = 1.35f;
-        virtualTouch.xaiBlockAnchorLeadCells = 0.85f;
+        virtualTouch.xaiBlockMaxForce = 0.065f;
+        virtualTouch.xaiBlockRangeCells = 1.8f;
+        virtualTouch.xaiBlockAnchorLeadCells = 1.5f;
         virtualTouch.xaiConfidenceMinForceMultiplier = 0.45f;
         virtualTouch.xaiConfidenceMaxForceMultiplier = 1f;
         virtualTouch.xaiAttractMaxForce = virtualTouch.xaiBlockMaxForce;
@@ -289,12 +300,108 @@ public static class GomokuHapticSceneSetup
         virtualTouch.showDebugUI = false;
         virtualTouch.statusText = statusText;
         virtualTouch.popupNewGameButton = popupNewGameButton;
+        CreateControlButtons(canvasRect, virtualTouch);
         HideHapticVisualRenderers(hapticPlugin);
 
         CreateEventSystem();
         EditorSceneManager.MarkSceneDirty(EditorSceneManager.GetActiveScene());
         EditorSceneManager.SaveScene(EditorSceneManager.GetActiveScene());
         Debug.Log($"[GomokuSetup] GomokuHapticScene setup complete: {BoardSize}x{BoardSize} board, Rapfi Flask AI play, Phantom button calibration.");
+    }
+
+    private static void CreateControlButtons(RectTransform canvasRect, PhantomVirtualTouchToGomoku virtualTouch)
+    {
+        GameObject panel = CreateUiObject("GomokuControlButtons", canvasRect, typeof(Image));
+        RectTransform panelRect = panel.GetComponent<RectTransform>();
+        virtualTouch.controlButtonsPanel = panelRect;
+        panelRect.anchorMin = new Vector2(0f, 0f);
+        panelRect.anchorMax = new Vector2(0f, 0f);
+        panelRect.pivot = new Vector2(0f, 0f);
+        panelRect.anchoredPosition = new Vector2(24f, 24f);
+        panelRect.sizeDelta = new Vector2(600f, 150f);
+
+        Image panelImage = panel.GetComponent<Image>();
+        panelImage.color = new Color(0.025f, 0.028f, 0.032f, 0.86f);
+        panelImage.raycastTarget = true;
+
+        Vector2 modeSize = new Vector2(68f, 30f);
+        Vector2 actionSize = new Vector2(86f, 32f);
+        float left = 14f;
+        float top = -14f;
+        float gap = 6f;
+
+        string[] modeLabels =
+        {
+            "1 Manual",
+            "2 Assist",
+            "3 Remote",
+            "4 XAI",
+            "5 Block",
+            "6 Attract",
+            "7 H-Block",
+            "8 H-Attr"
+        };
+
+        for (int i = 0; i < modeLabels.Length; i++)
+        {
+            Button button = CreateControlButton(panelRect, "Mode" + (i + 1), modeLabels[i], new Vector2(left + i * (modeSize.x + gap), top), modeSize);
+            UnityEventTools.AddIntPersistentListener(button.onClick, virtualTouch.SetInputModeFromButton, i + 1);
+        }
+
+        Button stylusButton = CreateControlButton(panelRect, "StylusLowerButton", "T Stylus", new Vector2(left, -54f), actionSize);
+        UnityEventTools.AddPersistentListener(stylusButton.onClick, virtualTouch.TriggerToggleStylusLowerButtonTouch);
+
+        Button undoButton = CreateControlButton(panelRect, "Undo", "Undo", new Vector2(left + 1f * (actionSize.x + gap), -54f), actionSize);
+        UnityEventTools.AddPersistentListener(undoButton.onClick, virtualTouch.TriggerUndo);
+
+        Button shadowButton = CreateControlButton(panelRect, "Suggest", "S Shadow", new Vector2(left + 2f * (actionSize.x + gap), -54f), actionSize);
+        UnityEventTools.AddPersistentListener(shadowButton.onClick, virtualTouch.TriggerToggleStylusShadow);
+
+        Button newButton = CreateControlButton(panelRect, "NewGame", "N New", new Vector2(left + 3f * (actionSize.x + gap), -54f), actionSize);
+        UnityEventTools.AddPersistentListener(newButton.onClick, virtualTouch.TriggerNewGame);
+
+        Button resetButton = CreateControlButton(panelRect, "ResetCalibration", "R Calib", new Vector2(left + 4f * (actionSize.x + gap), -54f), actionSize);
+        UnityEventTools.AddPersistentListener(resetButton.onClick, virtualTouch.TriggerResetCalibration);
+
+        Button forceButton = CreateControlButton(panelRect, "ForceVisualization", "F Force", new Vector2(left, -94f), actionSize);
+        UnityEventTools.AddPersistentListener(forceButton.onClick, virtualTouch.TriggerToggleXaiForceVisualization);
+
+        Button markerButton = CreateControlButton(panelRect, "MoveMarkers", "C Marks", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize);
+        UnityEventTools.AddPersistentListener(markerButton.onClick, virtualTouch.TriggerToggleHapticOnlyXaiMoveMarkers);
+    }
+
+    private static Button CreateControlButton(RectTransform parent, string name, string label, Vector2 anchoredPosition, Vector2 size)
+    {
+        GameObject buttonObject = CreateUiObject(name, parent, typeof(Image), typeof(Button));
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = new Vector2(0f, 1f);
+        buttonRect.anchorMax = new Vector2(0f, 1f);
+        buttonRect.pivot = new Vector2(0f, 1f);
+        buttonRect.anchoredPosition = anchoredPosition;
+        buttonRect.sizeDelta = size;
+
+        Image image = buttonObject.GetComponent<Image>();
+        image.color = new Color(0.9f, 0.9f, 0.9f, 0.96f);
+
+        Button button = buttonObject.GetComponent<Button>();
+        ColorBlock colors = button.colors;
+        colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+        colors.pressedColor = new Color(0.7f, 0.78f, 0.9f, 1f);
+        button.colors = colors;
+
+        GameObject textObject = CreateUiObject("Text", buttonRect, typeof(Text));
+        RectTransform textRect = textObject.GetComponent<RectTransform>();
+        Stretch(textRect);
+
+        Text text = textObject.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = 15;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = Color.black;
+        text.raycastTarget = false;
+        text.text = label;
+
+        return button;
     }
 
     private static Transform FindStylusTip(HapticPlugin plugin)

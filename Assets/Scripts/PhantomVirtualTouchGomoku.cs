@@ -35,6 +35,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public HapticPlugin hapticPlugin;
     public bool useHapticButton = true;
     public int hapticButtonIndex = 0;
+    public bool stylusLowerButtonTouchEnabled = false;
+    public int stylusLowerButtonIndex = 1;
     public bool hideHapticVisuals = true;
 
     [Header("Gomoku Board")]
@@ -51,10 +53,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public KeyCode xaiHapticAttractModeKey = KeyCode.Alpha8;
     public KeyCode xaiForceVisualizationToggleKey = KeyCode.F;
     public KeyCode xaiMoveMarkerToggleKey = KeyCode.C;
-    public KeyCode virtualTouchKey = KeyCode.Space;
+    public KeyCode virtualTouchKey = KeyCode.T;
+    public KeyCode shadowToggleKey = KeyCode.S;
     public KeyCode resetCalibrationKey = KeyCode.R;
     public KeyCode resetCalibrationAltKey = KeyCode.Backspace;
-    public KeyCode suggestKey = KeyCode.S;
     public KeyCode newGameKey = KeyCode.N;
 
     [Header("Calibration")]
@@ -70,12 +72,22 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public Text statusText;
     public Button popupNewGameButton;
 
+    [Header("Screen Controls")]
+    public bool showScreenControlButtons = true;
+    public RectTransform controlButtonsPanel;
+
+    [Header("Stylus Shadow")]
+    public bool stylusShadowVisible = true;
+    public Color stylusShadowColor = new Color(0.45f, 0.45f, 0.45f, 0.55f);
+    public float stylusShadowSize = 42f;
+
     [Header("AI Server")]
     public string aiServerUrl = "http://127.0.0.1:5000";
     public float aiStatusCheckInterval = 2f;
     public string calibrationPrefsKey = "PhantomTouchGomokuCalibration";
 
     [Header("Input Safety")]
+    public bool enableScreenTouchInput = true;
     public float startupInputDelay = 1.0f;
     public float touchDebounceSeconds = 0.45f;
     public float undoDebounceSeconds = 0.30f;
@@ -115,9 +127,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public int xaiMarkerStatsFontSize = 16;
     public Color xaiAiColor = new Color(0.1f, 0.5f, 1f, 0.75f);
     public Color xaiUserIntentColor = new Color(1f, 0.72f, 0.16f, 0.72f);
-    public float xaiBlockMaxForce = 0.032f;
-    public float xaiBlockRangeCells = 1.35f;
-    public float xaiBlockAnchorLeadCells = 0.85f;
+    public float xaiBlockMaxForce = 0.065f;
+    public float xaiBlockRangeCells = 1.8f;
+    public float xaiBlockAnchorLeadCells = 1.5f;
     public float xaiConfidenceMinForceMultiplier = 0.45f;
     public float xaiConfidenceMaxForceMultiplier = 1f;
     public float xaiAttractMaxForce = 0.032f;
@@ -131,7 +143,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public float xaiForceVectorThickness = 7f;
     public Color xaiBlockFieldColor = new Color(1f, 0.12f, 0.08f, 0.18f);
     public Color xaiBlockVectorColor = new Color(1f, 0.08f, 0.04f, 0.9f);
-    public Color xaiAttractFieldColor = new Color(0.1f, 0.8f, 1f, 0.18f);
+    public Color xaiAttractFieldColor = new Color(0.1f, 0.8f, 1f, 0.08f);
     public Color xaiAttractVectorColor = new Color(0.1f, 0.8f, 1f, 0.9f);
     public Color xaiGuideFieldColor = new Color(0.1f, 0.5f, 1f, 0.12f);
     public Color xaiGuideVectorColor = new Color(0.1f, 0.5f, 1f, 0.78f);
@@ -158,6 +170,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private float inputReadyTime;
     private float lastTouchTime = -99f;
     private float lastUndoTime = -999f;
+    private int lastScreenTouchFrame = -1;
+    private bool calibrationHapticButtonArmed = true;
     private float nextConsoleStatusLogTime;
     private string lastConsoleStatusText = string.Empty;
     private int inputMode = 1;
@@ -218,7 +232,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (hapticPlugin != null && hapticPlugin.Events != null)
         {
             hapticPlugin.Events.OnClickButton1.AddListener(OnHapticButton1Click);
+            hapticPlugin.Events.OnReleaseButton1.AddListener(OnHapticButtonRelease);
             hapticPlugin.Events.OnClickButton2.AddListener(OnHapticButton2Click);
+            hapticPlugin.Events.OnReleaseButton2.AddListener(OnHapticButtonRelease);
         }
 
         HideHapticVisualRenderers();
@@ -237,7 +253,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (hapticPlugin != null && hapticPlugin.Events != null)
         {
             hapticPlugin.Events.OnClickButton1.RemoveListener(OnHapticButton1Click);
+            hapticPlugin.Events.OnReleaseButton1.RemoveListener(OnHapticButtonRelease);
             hapticPlugin.Events.OnClickButton2.RemoveListener(OnHapticButton2Click);
+            hapticPlugin.Events.OnReleaseButton2.RemoveListener(OnHapticButtonRelease);
         }
 
         if (unityBoard != null && unityBoard.api != null)
@@ -261,6 +279,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             aiServerUrl = unityBoard.api.serverUrl;
 
         HideHapticVisualRenderers();
+        ApplyStylusShadowVisual();
+        UpdateStylusShadow(false);
         UpdateUnityBoardSuggestionVisibility();
 
         if (popupNewGameButton != null)
@@ -268,6 +288,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             popupNewGameButton.onClick.RemoveListener(OnNewGameClicked);
             popupNewGameButton.onClick.AddListener(OnNewGameClicked);
         }
+
+        EnsureScreenControlButtons();
 
         if (!TryLoadCalibration() && autoStartCalibration)
             ResetCalibration(false);
@@ -278,10 +300,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void Update()
     {
-        if (stylusTip == null || unityBoard == null)
+        if (unityBoard == null)
             return;
 
-        RecordPressPositionSample();
+        ProcessScreenBoardInput();
+
+        if (stylusTip != null)
+            RecordPressPositionSample();
 
         if (WasKeyPressed(manualModeKey))
             SetInputMode(1);
@@ -319,11 +344,17 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (WasKeyPressed(newGameKey))
             OnNewGameClicked();
 
-        if (WasKeyPressed(suggestKey))
-            unityBoard.RequestSuggestion();
+        if (WasKeyPressed(shadowToggleKey))
+            TriggerToggleStylusShadow();
 
         if (WasKeyPressed(virtualTouchKey))
-            HandleTouchDown();
+            TriggerToggleStylusLowerButtonTouch();
+
+        if (stylusTip == null)
+        {
+            UpdateStatusText();
+            return;
+        }
 
         if (!IsCalibrated)
         {
@@ -332,7 +363,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         }
 
         UpdateCurrentCellFromPosition(stylusTip.position);
-        unityBoard.ShowPreviewByCell(currentCell.y, currentCell.x, true);
+        UpdateStylusShadow(IsCalibrated);
         EnsureAssistTarget();
         UpdateSharedXaiMode();
         UpdateRemoteControlMode();
@@ -354,12 +385,6 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (stylusTip == null || unityBoard == null)
             return;
 
-        if (unityBoard.gameStatus != "Playing")
-        {
-            OnNewGameClicked();
-            return;
-        }
-
         if (!CanAcceptTouch())
             return;
 
@@ -369,9 +394,15 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
         }
 
+        if (unityBoard.gameStatus != "Playing")
+        {
+            OnNewGameClicked();
+            return;
+        }
+
         if (!unityBoard.IsHumanTurn)
         {
-            Debug.Log("[Gomoku] Human move ignored because the board is currently at the AI-turn state. Press Button 2 again to undo the previous user move.");
+            Debug.Log("[Gomoku] Human move ignored because the board is currently at the AI-turn state. Press Undo to undo the previous user move.");
             return;
         }
 
@@ -395,10 +426,325 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         UpdateCurrentCellFromPosition(GetStabilizedPressPosition());
 
+        PlaceCurrentCell("PhantomVirtualTouch");
+    }
+
+    public void TriggerTouchPlacement()
+    {
+        TriggerToggleStylusLowerButtonTouch();
+    }
+
+    public void TriggerToggleStylusLowerButtonTouch()
+    {
+        stylusLowerButtonTouchEnabled = !stylusLowerButtonTouchEnabled;
+        Debug.Log("[Gomoku] Stylus lower-button touch placement " + (stylusLowerButtonTouchEnabled ? "enabled." : "disabled."));
+        UpdateStatusText();
+    }
+
+    public void SetInputModeFromButton(int mode)
+    {
+        SetInputMode(mode);
+    }
+
+    public void TriggerNewGame()
+    {
+        OnNewGameClicked();
+    }
+
+    public void TriggerUndo()
+    {
+        HandleUndoLastMove();
+    }
+
+    public void TriggerSuggestion()
+    {
+        TriggerToggleStylusShadow();
+    }
+
+    public void TriggerToggleStylusShadow()
+    {
+        stylusShadowVisible = !stylusShadowVisible;
+        UpdateStylusShadow(IsCalibrated);
+        Debug.Log("[Gomoku] Stylus shadow " + (stylusShadowVisible ? "enabled." : "disabled."));
+        UpdateStatusText();
+    }
+
+    public void TriggerResetCalibration()
+    {
+        ResetCalibration();
+    }
+
+    public void TriggerToggleXaiForceVisualization()
+    {
+        ToggleXaiForceVisualization();
+    }
+
+    public void TriggerToggleHapticOnlyXaiMoveMarkers()
+    {
+        ToggleHapticOnlyXaiMoveMarkers();
+    }
+
+    private void EnsureScreenControlButtons()
+    {
+        if (!showScreenControlButtons || unityBoard == null || unityBoard.boardRect == null)
+            return;
+
+        Canvas canvas = unityBoard.boardRect.GetComponentInParent<Canvas>();
+        if (canvas == null)
+            return;
+
+        if (controlButtonsPanel != null)
+            return;
+
+        Transform existing = canvas.transform.Find("GomokuControlButtons");
+        if (existing != null)
+        {
+            controlButtonsPanel = existing as RectTransform;
+            SetRuntimeControlButtonLabel("TouchPlace", "T Stylus");
+            SetRuntimeControlButtonLabel("Suggest", "S Shadow");
+            return;
+        }
+
+        GameObject panel = new GameObject("GomokuControlButtons", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panel.transform.SetParent(canvas.transform, false);
+        controlButtonsPanel = panel.GetComponent<RectTransform>();
+        controlButtonsPanel.anchorMin = new Vector2(0f, 0f);
+        controlButtonsPanel.anchorMax = new Vector2(0f, 0f);
+        controlButtonsPanel.pivot = new Vector2(0f, 0f);
+        controlButtonsPanel.anchoredPosition = new Vector2(24f, 24f);
+        controlButtonsPanel.sizeDelta = new Vector2(600f, 150f);
+
+        Image panelImage = panel.GetComponent<Image>();
+        panelImage.color = new Color(0.025f, 0.028f, 0.032f, 0.86f);
+        panelImage.raycastTarget = true;
+
+        Vector2 modeSize = new Vector2(68f, 30f);
+        Vector2 actionSize = new Vector2(86f, 32f);
+        float left = 14f;
+        float top = -14f;
+        float gap = 6f;
+        string[] modeLabels = { "1 Manual", "2 Assist", "3 Remote", "4 XAI", "5 Block", "6 Attract", "7 H-Block", "8 H-Attr" };
+
+        for (int i = 0; i < modeLabels.Length; i++)
+        {
+            int mode = i + 1;
+            Button button = CreateRuntimeControlButton("Mode" + mode, modeLabels[i], new Vector2(left + i * (modeSize.x + gap), top), modeSize);
+            button.onClick.AddListener(() => SetInputModeFromButton(mode));
+        }
+
+        CreateRuntimeControlButton("StylusLowerButton", "T Stylus", new Vector2(left, -54f), actionSize).onClick.AddListener(TriggerToggleStylusLowerButtonTouch);
+        CreateRuntimeControlButton("Undo", "Undo", new Vector2(left + 1f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerUndo);
+        CreateRuntimeControlButton("Suggest", "S Shadow", new Vector2(left + 2f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerToggleStylusShadow);
+        CreateRuntimeControlButton("NewGame", "N New", new Vector2(left + 3f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerNewGame);
+        CreateRuntimeControlButton("ResetCalibration", "R Calib", new Vector2(left + 4f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerResetCalibration);
+        CreateRuntimeControlButton("ForceVisualization", "F Force", new Vector2(left, -94f), actionSize).onClick.AddListener(TriggerToggleXaiForceVisualization);
+        CreateRuntimeControlButton("MoveMarkers", "C Marks", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerToggleHapticOnlyXaiMoveMarkers);
+    }
+
+    private Button CreateRuntimeControlButton(string name, string label, Vector2 anchoredPosition, Vector2 size)
+    {
+        GameObject buttonObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        buttonObject.transform.SetParent(controlButtonsPanel, false);
+
+        RectTransform buttonRect = buttonObject.GetComponent<RectTransform>();
+        buttonRect.anchorMin = new Vector2(0f, 1f);
+        buttonRect.anchorMax = new Vector2(0f, 1f);
+        buttonRect.pivot = new Vector2(0f, 1f);
+        buttonRect.anchoredPosition = anchoredPosition;
+        buttonRect.sizeDelta = size;
+
+        Image image = buttonObject.GetComponent<Image>();
+        image.color = new Color(0.9f, 0.9f, 0.9f, 0.96f);
+
+        Button button = buttonObject.GetComponent<Button>();
+        ColorBlock colors = button.colors;
+        colors.highlightedColor = new Color(1f, 1f, 1f, 1f);
+        colors.pressedColor = new Color(0.7f, 0.78f, 0.9f, 1f);
+        button.colors = colors;
+
+        GameObject textObject = new GameObject("Text", typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        textObject.transform.SetParent(buttonRect, false);
+        RectTransform textRect = textObject.GetComponent<RectTransform>();
+        textRect.anchorMin = Vector2.zero;
+        textRect.anchorMax = Vector2.one;
+        textRect.offsetMin = Vector2.zero;
+        textRect.offsetMax = Vector2.zero;
+        textRect.pivot = new Vector2(0.5f, 0.5f);
+
+        Text text = textObject.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = 15;
+        text.alignment = TextAnchor.MiddleCenter;
+        text.color = Color.black;
+        text.raycastTarget = false;
+        text.text = label;
+
+        return button;
+    }
+
+    private void SetRuntimeControlButtonLabel(string buttonName, string label)
+    {
+        if (controlButtonsPanel == null)
+            return;
+
+        Transform button = controlButtonsPanel.Find(buttonName);
+        if (button == null)
+            return;
+
+        Transform textTransform = button.Find("Text");
+        if (textTransform == null)
+            return;
+
+        Text text = textTransform.GetComponent<Text>();
+        if (text != null)
+            text.text = label;
+    }
+
+    private void ProcessScreenBoardInput()
+    {
+        if (!enableScreenTouchInput || unityBoard == null || unityBoard.boardRect == null)
+            return;
+
+        bool handled = false;
+
+#if ENABLE_INPUT_SYSTEM
+        Touchscreen touchscreen = Touchscreen.current;
+        if (touchscreen != null)
+        {
+            foreach (var touch in touchscreen.touches)
+            {
+                if (!touch.press.wasPressedThisFrame)
+                    continue;
+
+                handled = TryHandleScreenBoardTouch(touch.position.ReadValue(), null);
+                if (handled)
+                    break;
+            }
+        }
+
+        if (handled)
+            return;
+
+        Mouse mouse = Mouse.current;
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
+            TryHandleScreenBoardTouch(mouse.position.ReadValue(), null);
+#else
+        if (Input.touchCount > 0)
+        {
+            for (int i = 0; i < Input.touchCount; i++)
+            {
+                Touch touch = Input.GetTouch(i);
+                if (touch.phase != TouchPhase.Began)
+                    continue;
+
+                handled = TryHandleScreenBoardTouch(touch.position, null);
+                if (handled)
+                    break;
+            }
+        }
+
+        if (!handled && Input.GetMouseButtonDown(0))
+            TryHandleScreenBoardTouch(Input.mousePosition, null);
+#endif
+    }
+
+    private bool TryHandleScreenBoardTouch(Vector2 screenPosition, Camera eventCamera)
+    {
+        if (lastScreenTouchFrame == Time.frameCount)
+            return false;
+
+        if (unityBoard == null || !unityBoard.TryScreenPointToCell(screenPosition, eventCamera, out Vector2Int cell, out Vector2 uv))
+            return false;
+
+        lastScreenTouchFrame = Time.frameCount;
+        HandleBoardCellTouch(cell, uv, "ScreenTouch");
+        return true;
+    }
+
+    private void HandleBoardCellTouch(Vector2Int cell, Vector2 uv, string sourceLabel)
+    {
+        if (unityBoard == null)
+            return;
+
+        currentCell = cell;
+        currentUV = uv;
+
+        if (!IsCalibrated)
+        {
+            Debug.Log("[Calibration] Screen board touch ignored during calibration. Use the stylus lower button to save each corner.");
+            return;
+        }
+
+        if (unityBoard.gameStatus != "Playing")
+        {
+            OnNewGameClicked();
+            return;
+        }
+
+        if (!CanAcceptTouch())
+            return;
+
+        if (!unityBoard.IsHumanTurn)
+        {
+            Debug.Log("[Gomoku] Screen touch ignored because the board is currently at the AI-turn state.");
+            return;
+        }
+
+        if (IsSharedXaiMode())
+        {
+            PlaceSharedXaiOrCurrentCell();
+            return;
+        }
+
+        if (inputMode == 2)
+        {
+            PlaceAssistOrCurrentCell(sourceLabel);
+            return;
+        }
+
+        if (inputMode == 3)
+        {
+            ClearAssistMove();
+            waitingForOpponentAi = unityBoard.useApi;
+        }
+
+        PlaceCurrentCell(sourceLabel);
+    }
+
+    private void PlaceCurrentCell(string sourceLabel)
+    {
         int col = currentCell.x;
         int row = currentCell.y;
-        Debug.Log($"[PhantomVirtualTouch] Place move at row={row}, col={col}, uv={currentUV}");
+        Debug.Log($"[{sourceLabel}] Place move at row={row}, col={col}, uv={currentUV}");
         unityBoard.PlaceHumanStoneByCell(row, col);
+    }
+
+    private void ApplyStylusShadowVisual()
+    {
+        if (unityBoard == null || unityBoard.previewStone == null)
+            return;
+
+        unityBoard.previewStone.sizeDelta = new Vector2(stylusShadowSize, stylusShadowSize);
+
+        Graphic graphic = unityBoard.previewStone.GetComponent<Graphic>();
+        if (graphic != null)
+            graphic.color = stylusShadowColor;
+    }
+
+    private void UpdateStylusShadow(bool valid)
+    {
+        if (unityBoard == null)
+            return;
+
+        ApplyStylusShadowVisual();
+
+        if (!stylusShadowVisible || !valid)
+        {
+            unityBoard.ShowPreviewByCell(0, 0, false);
+            return;
+        }
+
+        unityBoard.ShowPreviewByCell(currentCell.y, currentCell.x, true);
     }
 
     public void ResetCalibration()
@@ -410,6 +756,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         calibrationIndex = 0;
         loadedSavedCalibration = false;
+        calibrationHapticButtonArmed = true;
         ClearAssistMove();
         for (int i = 0; i < hasCorner.Length; i++)
             hasCorner[i] = false;
@@ -430,7 +777,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         }
 
         if (unityBoard != null)
-            unityBoard.ShowPreviewByCell(0, 0, false);
+            UpdateStylusShadow(false);
 
         UpdateStatusText();
         Debug.Log("[Calibration] Touch four board corners in order: bottom-left, bottom-right, top-right, top-left.");
@@ -438,22 +785,80 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void OnHapticButton1Click()
     {
-        if (useHapticButton && hapticButtonIndex == 0)
+        if (!IsCalibrated)
+        {
+            CaptureCalibrationFromHapticButton("Haptic Button 1");
+            return;
+        }
+
+        if (ShouldStylusButtonPlaceMove(0))
             HandleTouchDown();
     }
 
     private void OnHapticButton2Click()
     {
+        if (!IsCalibrated)
+        {
+            CaptureCalibrationFromHapticButton("Haptic Button 2");
+            return;
+        }
+
         if (!useHapticButton)
             return;
 
-        if (hapticButtonIndex == 1)
+        if (ShouldStylusButtonPlaceMove(1))
         {
             HandleTouchDown();
             return;
         }
 
         HandleUndoLastMove();
+    }
+
+    private void OnHapticButtonRelease()
+    {
+        if (!calibrationHapticButtonArmed)
+            Debug.LogWarning("[Calibration] Haptic button released. Ready for the next corner.");
+
+        calibrationHapticButtonArmed = true;
+    }
+
+    private void CaptureCalibrationFromHapticButton(string buttonLabel)
+    {
+        if (!calibrationHapticButtonArmed)
+        {
+            Debug.LogWarning($"[Calibration] {buttonLabel} ignored because the previous calibration press has not been released yet.");
+            return;
+        }
+
+        if (stylusTip == null)
+        {
+            Debug.LogWarning($"[Calibration] {buttonLabel} pressed, but stylusTip is not assigned. Corner was not saved.");
+            return;
+        }
+
+        if (unityBoard == null)
+        {
+            Debug.LogWarning($"[Calibration] {buttonLabel} pressed, but unityBoard is not assigned. Corner was not saved.");
+            return;
+        }
+
+        if (!CanAcceptTouch())
+        {
+            Debug.LogWarning($"[Calibration] {buttonLabel} pressed, but input was ignored by startup/debounce timing. Try the same corner again.");
+            return;
+        }
+
+        Debug.LogWarning($"[Calibration] {buttonLabel} accepted for corner {Mathf.Clamp(calibrationIndex, 0, 3) + 1}/4.");
+        calibrationHapticButtonArmed = false;
+        CaptureNextCalibrationCorner();
+    }
+
+    private bool ShouldStylusButtonPlaceMove(int buttonIndex)
+    {
+        return useHapticButton &&
+               stylusLowerButtonTouchEnabled &&
+               buttonIndex == Mathf.Max(0, stylusLowerButtonIndex);
     }
 
     private void HideHapticVisualRenderers()
@@ -522,7 +927,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (unityBoard.gameStatus == "Playing" && unityBoard.IsHumanTurn && (inputMode == 2 || inputMode == 3 || IsSharedXaiMode()))
             RequestAssistTarget();
         else if (unityBoard.gameStatus == "Playing" && !unityBoard.IsHumanTurn)
-            Debug.Log("[Gomoku] Last move undone. Board is now at the AI-turn state; press Button 2 again to undo the previous user move.");
+            Debug.Log("[Gomoku] Last move undone. Board is now at the AI-turn state; press Undo again to undo the previous user move.");
 
         UpdateStatusText();
     }
@@ -594,14 +999,18 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         hasCorner[index] = true;
 
         CreateOrMoveMarker(index);
-        Debug.Log($"[Calibration] {(CalibrationCorner)index} saved at {corners[index]}.");
+        Debug.LogWarning($"[Calibration] Corner {index + 1}/4 ({(CalibrationCorner)index}) touched and saved at {corners[index]}.");
 
         calibrationIndex++;
         if (IsCalibrated)
         {
             calibrationIndex = 4;
             SaveCalibration();
-            Debug.Log("[Calibration] Complete. Press the stylus button on a board intersection to place a stone.");
+            Debug.LogWarning("[Calibration] Complete. All four corners are saved.");
+        }
+        else
+        {
+            Debug.LogWarning($"[Calibration] Next corner {calibrationIndex + 1}/4: {(CalibrationCorner)calibrationIndex}.");
         }
 
         UpdateStatusText();
@@ -648,7 +1057,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         string assist = waitingForOpponentAi
             ? "Waiting for AI move"
             : waitingForUndoToUserTurn
-                ? "AI turn after undo; Button 2 to undo"
+                ? "AI turn after undo; Undo again"
             : xaiConflictActive
                 ? (hapticOnlyXai ? "Haptic conflict active" : $"XAI conflict AI row={xaiAiCell.y}, col={xaiAiCell.x}")
                 : IsSharedXaiMode() && xaiIntentReady
@@ -674,7 +1083,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             "Calibration 2 bottom-right: " + (hasCorner[1] ? "OK" : "--") + "\n" +
             "Calibration 3 top-right: " + (hasCorner[2] ? "OK" : "--") + "\n" +
             "Calibration 4 top-left: " + (hasCorner[3] ? "OK" : "--") + "\n" +
-            "Next: " + next + "   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R";
+            "Stylus lower button: " + (stylusLowerButtonTouchEnabled ? "PLACE ON" : "PLACE OFF") + "\n" +
+            "Stylus shadow: " + (stylusShadowVisible ? "ON" : "OFF") + "\n" +
+            "Next: " + next + "   Board touch/click: place   T: stylus option   S: shadow   Modes: 1/2/3/4/5/6/7/8";
     }
 
     private bool IsSharedXaiMode()
@@ -930,6 +1341,34 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         Debug.Log($"[Gomoku] Mode 2 placed move at row={row}, col={col}.");
     }
 
+    private void PlaceAssistOrCurrentCell(string sourceLabel)
+    {
+        if (unityBoard == null)
+            return;
+
+        int row;
+        int col;
+
+        if (assistMovePending && SameCell(currentCell, assistTargetCell))
+        {
+            row = assistTargetCell.y;
+            col = assistTargetCell.x;
+            Debug.Log($"[Gomoku] AI assist target accepted by {sourceLabel} at row={row}, col={col}.");
+        }
+        else
+        {
+            row = currentCell.y;
+            col = currentCell.x;
+            Debug.Log($"[Gomoku] AI assist overridden by {sourceLabel}. Place selected move at row={row}, col={col}.");
+        }
+
+        ClearAssistMove();
+        waitingForOpponentAi = true;
+        unityBoard.PlaceHumanStoneByCell(row, col);
+
+        Debug.Log($"[Gomoku] Mode 2 placed move at row={row}, col={col}.");
+    }
+
     private void StoreSharedXaiSuggestion(GomokuApiClient.SuggestionResponse res)
     {
         if (res == null)
@@ -1061,6 +1500,11 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         Vector2 stylusCell = GetContinuousStylusCell();
         Vector2 aiCell = new Vector2(xaiAiCell.x, xaiAiCell.y);
         Vector2 intentCell = new Vector2(xaiUserIntentCell.x, xaiUserIntentCell.y);
+        Vector3 stylusWorld = stylusTip != null ? stylusTip.position : CellToWorldPosition(stylusCell);
+        Vector3 stylusBoardWorld = CellToWorldPosition(stylusCell);
+        Vector3 aiWorld = CellToWorldPosition(aiCell);
+        Vector3 intentWorld = CellToWorldPosition(intentCell);
+        float cellWorldSize = GetCalibratedCellWorldSize();
 
         forceState.vectorStartCell = stylusCell;
 
@@ -1070,32 +1514,36 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (IsXaiBlockForceMode())
         {
             float rangeCells = Mathf.Max(0.1f, xaiBlockRangeCells);
-            Vector2 awayFromIntent = stylusCell - intentCell;
-            float distance = awayFromIntent.magnitude;
-            Vector2 direction = distance > 0.001f ? awayFromIntent / distance : GetFallbackBlockDirection(intentCell, aiCell);
+            Vector3 awayFromIntent = stylusBoardWorld - intentWorld;
+            float distance = WorldDistanceToCellDistance(awayFromIntent.magnitude, cellWorldSize);
+            Vector3 direction = awayFromIntent.sqrMagnitude > 0.00000001f ? awayFromIntent.normalized : GetFallbackBlockDirection(intentWorld, aiWorld);
             float proximity01 = Smooth01(1f - Mathf.Clamp01(distance / rangeCells));
-            Vector2 anchorCell = stylusCell + direction * Mathf.Max(0f, xaiBlockAnchorLeadCells);
+            Vector2 awayFromIntentCell = stylusCell - intentCell;
+            Vector2 directionCell = awayFromIntentCell.sqrMagnitude > 0.0001f ? awayFromIntentCell.normalized : GetFallbackBlockDirection(intentCell, aiCell);
+            Vector2 vectorEndCell = intentCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
+            Vector3 anchorWorld = stylusWorld + direction * Mathf.Max(0f, xaiBlockAnchorLeadCells) * cellWorldSize;
 
-            forceState.anchorWorld = CellToWorldPosition(anchorCell);
+            forceState.anchorWorld = anchorWorld;
             forceState.magnitude = dynamicBlockMaxForce * proximity01;
             forceState.referenceMagnitude = Mathf.Max(0.0001f, xaiBlockMaxForce);
             forceState.fieldCenterCell = intentCell;
             forceState.fieldRadiusCells = rangeCells;
             forceState.fieldColor = xaiBlockFieldColor;
             forceState.vectorColor = xaiBlockVectorColor;
-            forceState.vectorEndCell = anchorCell;
+            forceState.vectorStartCell = intentCell;
+            forceState.vectorEndCell = vectorEndCell;
             return true;
         }
 
         if (IsXaiAttractForceMode())
         {
             float rangeCells = Mathf.Max(0.1f, xaiAttractRangeCells);
-            Vector2 toAi = aiCell - stylusCell;
-            float distance = toAi.magnitude;
+            float distance = WorldDistanceToCellDistance(Vector3.Distance(stylusWorld, aiWorld), cellWorldSize);
+            float dynamicAttractMaxForce = Mathf.Max(0f, xaiAttractMaxForce) * confidenceForceMultiplier;
 
-            forceState.anchorWorld = CellToWorldPosition(aiCell);
-            forceState.magnitude = dynamicBlockMaxForce * CalculateAttractCenteringScale(distance, rangeCells);
-            forceState.referenceMagnitude = Mathf.Max(0.0001f, xaiBlockMaxForce);
+            forceState.anchorWorld = aiWorld;
+            forceState.magnitude = dynamicAttractMaxForce * CalculateAttractSpringScale(distance);
+            forceState.referenceMagnitude = Mathf.Max(0.0001f, xaiAttractMaxForce);
             forceState.fieldCenterCell = aiCell;
             forceState.fieldRadiusCells = rangeCells;
             forceState.fieldColor = xaiAttractFieldColor;
@@ -1104,8 +1552,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return true;
         }
 
-        float cellDistance = Vector2.Distance(stylusCell, aiCell);
-        forceState.anchorWorld = CellToWorldPosition(aiCell);
+        float cellDistance = WorldDistanceToCellDistance(Vector3.Distance(stylusWorld, aiWorld), cellWorldSize);
+        forceState.anchorWorld = aiWorld;
         forceState.magnitude = CalculateSharedXaiForce(cellDistance);
         forceState.referenceMagnitude = Mathf.Max(0.0001f, xaiGuideMaxForce);
         forceState.fieldCenterCell = aiCell;
@@ -1144,6 +1592,41 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         return direction.normalized;
     }
 
+    private Vector3 GetFallbackBlockDirection(Vector3 intentWorld, Vector3 aiWorld)
+    {
+        Vector3 direction = intentWorld - aiWorld;
+        if (direction.sqrMagnitude < 0.00000001f)
+            direction = GetCalibratedBoardRight();
+
+        return direction.normalized;
+    }
+
+    private Vector3 GetCalibratedBoardRight()
+    {
+        Vector3 bottom = corners[(int)CalibrationCorner.BottomRight] - corners[(int)CalibrationCorner.BottomLeft];
+        Vector3 top = corners[(int)CalibrationCorner.TopRight] - corners[(int)CalibrationCorner.TopLeft];
+        Vector3 right = bottom + top;
+        return right.sqrMagnitude > 0.00000001f ? right.normalized : Vector3.right;
+    }
+
+    private float GetCalibratedCellWorldSize()
+    {
+        if (unityBoard == null || unityBoard.boardSize <= 1)
+            return 1f;
+
+        float bottom = Vector3.Distance(corners[(int)CalibrationCorner.BottomLeft], corners[(int)CalibrationCorner.BottomRight]);
+        float top = Vector3.Distance(corners[(int)CalibrationCorner.TopLeft], corners[(int)CalibrationCorner.TopRight]);
+        float left = Vector3.Distance(corners[(int)CalibrationCorner.BottomLeft], corners[(int)CalibrationCorner.TopLeft]);
+        float right = Vector3.Distance(corners[(int)CalibrationCorner.BottomRight], corners[(int)CalibrationCorner.TopRight]);
+        float boardWorldSize = Mathf.Max(0.0001f, (bottom + top + left + right) * 0.25f);
+        return boardWorldSize / Mathf.Max(1f, unityBoard.boardSize - 1f);
+    }
+
+    private float WorldDistanceToCellDistance(float worldDistance, float cellWorldSize)
+    {
+        return worldDistance / Mathf.Max(0.0001f, cellWorldSize);
+    }
+
     private float GetXaiConfidenceForceMultiplier()
     {
         float confidence = xaiSuggestion != null ? Normalize01(xaiSuggestion.top1_prob) : 0.65f;
@@ -1153,23 +1636,19 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         return Mathf.Lerp(minMultiplier, maxMultiplier, confidence01);
     }
 
-    private float CalculateAttractCenteringScale(float distanceCells, float rangeCells)
+    private float CalculateAttractSpringScale(float distanceCells)
     {
-        float range = Mathf.Max(0.1f, rangeCells);
-        if (distanceCells >= range)
+        float stopCells = Mathf.Max(0f, xaiAttractStopCells);
+        if (distanceCells <= stopCells)
             return 0f;
 
-        float edgeWidth = Mathf.Max(0.05f, range * 0.25f);
-        float edgeFade01 = Smooth01(Mathf.Clamp01((range - distanceCells) / edgeWidth));
-        float settleFade01 = 1f;
-        float stopCells = Mathf.Max(0f, xaiAttractStopCells);
-        if (stopCells > 0.0001f)
-            settleFade01 = Smooth01(Mathf.Clamp01((distanceCells - stopCells) / stopCells));
-
-        float proximity01 = Smooth01(1f - Mathf.Clamp01(distanceCells / range));
-        float minScale = Mathf.Clamp01(xaiAttractMinForce / Mathf.Max(0.0001f, xaiBlockMaxForce));
-        float centeringScale = Mathf.Lerp(minScale, 1f, proximity01);
-        return centeringScale * edgeFade01 * settleFade01;
+        // SpringGMag is stiffness; the spring displacement to the target supplies distance-proportional force.
+        float stabilityCells = Mathf.Max(0.0001f, xaiAttractStabilityCells);
+        float settle01 = Smooth01(Mathf.Clamp01((distanceCells - stopCells) / stabilityCells));
+        float nonlinearGain = Mathf.Max(0.0001f, xaiAttractNonlinearGain);
+        float attractiveScale = Mathf.Pow(settle01, nonlinearGain);
+        float minScale = Mathf.Clamp01(xaiAttractMinForce / Mathf.Max(0.0001f, xaiAttractMaxForce));
+        return Mathf.Lerp(minScale, 1f, attractiveScale);
     }
 
     private float Smooth01(float value)
@@ -1195,6 +1674,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         UpdateCurrentCellFromPosition(GetStabilizedPressPosition());
+        PlaceSharedXaiOrCurrentCell();
+    }
+
+    private void PlaceSharedXaiOrCurrentCell()
+    {
+        if (unityBoard == null)
+            return;
 
         if (!xaiSuggestionReady)
         {
@@ -2144,6 +2630,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 return keyboard.rKey.wasPressedThisFrame;
             case KeyCode.S:
                 return keyboard.sKey.wasPressedThisFrame;
+            case KeyCode.T:
+                return keyboard.tKey.wasPressedThisFrame;
             case KeyCode.N:
                 return keyboard.nKey.wasPressedThisFrame;
             case KeyCode.F:
