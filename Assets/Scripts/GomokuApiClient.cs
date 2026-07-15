@@ -27,19 +27,28 @@ public class GomokuApiClient : MonoBehaviour
     public int aiPlayer = 2;
     public int nInRow = 5;
 
+    [Header("Experiment Logging")]
+    public string experimentParticipantId = "";
+    public int experimentSessionNo = 1;
+
     public Action<BoardResponse> OnBoardUpdated;
     public Action<BoardResponse> OnHumanMoveUpdated;
     public Action<BoardResponse> OnAiMoveUpdated;
     public Action<SuggestionResponse> OnSuggestionReceived;
+    public Action<ApiExchangeRecord> OnRawApiRequest;
+    public Action<ApiExchangeRecord> OnRawApiResponse;
     public Action<string> OnError;
+    public UndoRecord LastUndoRecord { get; private set; }
 
     private int[] statelessBoard;
     private bool statelessGameOver;
     private int statelessWinner;
+    private string statelessEndReason = "";
     private bool statelessMoveRequesting;
     private bool statelessAiMoveQueued;
     private bool statelessSuggestionQueued;
     private int statelessRevision;
+    private int apiRequestSequence;
     private readonly List<int> statelessMoveHistory = new List<int>();
 
     private void Awake()
@@ -54,6 +63,30 @@ public class GomokuApiClient : MonoBehaviour
         NormalizeServerUrl();
         EnforceFixedBoardSize();
         nInRow = Mathf.Max(2, nInRow);
+    }
+
+    public class UndoRecord
+    {
+        public int removed_index;
+        public int removed_row;
+        public int removed_col;
+        public int removed_player;
+        public int removed_ply_no;
+        public int remaining_stones;
+        public int move_history_count_before;
+        public int move_history_count_after;
+        public int revision_before;
+        public int revision_after;
+        public int winner_before;
+        public int winner_after;
+        public bool game_over_before;
+        public bool game_over_after;
+        public string end_reason_before;
+        public string end_reason_after;
+        public string board_hash_before;
+        public string board_hash_after;
+        public int current_player_after;
+        public bool is_human_turn_after;
     }
 
     [Serializable]
@@ -83,6 +116,7 @@ public class GomokuApiClient : MonoBehaviour
         public int last_move;
         public bool game_over;
         public int winner;
+        public string end_reason;
         public int cols;
         public int rows;
         public int n_in_row;
@@ -95,6 +129,7 @@ public class GomokuApiClient : MonoBehaviour
     [Serializable]
     public class SuggestionResponse
     {
+        public string request_id;
         public int move;
         public int row;
         public int col;
@@ -126,6 +161,20 @@ public class GomokuApiClient : MonoBehaviour
         public float win_rate;
     }
 
+    public class ApiExchangeRecord
+    {
+        public int request_seq;
+        public string request_id;
+        public string participant_id;
+        public int session_no;
+        public string endpoint;
+        public string url;
+        public string board_hash;
+        public string request_json;
+        public string response_raw;
+        public long latency_ms;
+    }
+
 #pragma warning disable 0649
 
     [Serializable]
@@ -138,6 +187,7 @@ public class GomokuApiClient : MonoBehaviour
     [Serializable]
     private class RapfiMoveResponse
     {
+        public string request_id;
         public RapfiMove move;
         public float win_rate;
         public float candidate_win_rate;
@@ -266,6 +316,12 @@ public class GomokuApiClient : MonoBehaviour
         }));
     }
 
+    public void SetExperimentSession(string participantId, int sessionNo)
+    {
+        experimentParticipantId = string.IsNullOrWhiteSpace(participantId) ? string.Empty : participantId.Trim();
+        experimentSessionNo = Mathf.Max(1, sessionNo);
+    }
+
     public bool IsHumanTurn()
     {
         if (apiMode != ApiMode.RapfiStateless)
@@ -277,8 +333,21 @@ public class GomokuApiClient : MonoBehaviour
         return humanCount <= aiCount;
     }
 
+    public bool IsCellOccupied(int row, int col)
+    {
+        if (apiMode != ApiMode.RapfiStateless)
+            return false;
+
+        EnsureStatelessBoard();
+        if (!IsInBounds(row, col))
+            return false;
+
+        return statelessBoard[ToIndex(row, col)] != 0;
+    }
+
     public bool TryUndoLastMove()
     {
+        LastUndoRecord = null;
         EnforceFixedBoardSize();
 
         if (apiMode != ApiMode.RapfiStateless)
@@ -291,7 +360,14 @@ public class GomokuApiClient : MonoBehaviour
         if (statelessMoveHistory.Count == 0)
             return false;
 
+        string boardHashBefore = ComputeBoardHash();
+        int moveHistoryCountBefore = statelessMoveHistory.Count;
+        int revisionBefore = statelessRevision;
+        bool gameOverBefore = statelessGameOver;
+        int winnerBefore = statelessWinner;
+        string endReasonBefore = statelessEndReason;
         int lastIndex = statelessMoveHistory[statelessMoveHistory.Count - 1];
+        int removedPlayer = lastIndex >= 0 && lastIndex < statelessBoard.Length ? statelessBoard[lastIndex] : 0;
         statelessMoveHistory.RemoveAt(statelessMoveHistory.Count - 1);
 
         if (lastIndex >= 0 && lastIndex < statelessBoard.Length)
@@ -299,9 +375,34 @@ public class GomokuApiClient : MonoBehaviour
 
         statelessGameOver = false;
         statelessWinner = 0;
+        statelessEndReason = "";
         statelessAiMoveQueued = false;
         statelessSuggestionQueued = false;
         statelessRevision++;
+
+        LastUndoRecord = new UndoRecord
+        {
+            removed_index = lastIndex,
+            removed_row = lastIndex >= 0 ? lastIndex / boardSize : -1,
+            removed_col = lastIndex >= 0 ? lastIndex % boardSize : -1,
+            removed_player = removedPlayer,
+            removed_ply_no = moveHistoryCountBefore,
+            remaining_stones = CountOccupiedStatelessCells(),
+            move_history_count_before = moveHistoryCountBefore,
+            move_history_count_after = statelessMoveHistory.Count,
+            revision_before = revisionBefore,
+            revision_after = statelessRevision,
+            winner_before = winnerBefore,
+            winner_after = statelessWinner,
+            game_over_before = gameOverBefore,
+            game_over_after = statelessGameOver,
+            end_reason_before = endReasonBefore,
+            end_reason_after = statelessEndReason,
+            board_hash_before = boardHashBefore,
+            board_hash_after = ComputeBoardHash(),
+            current_player_after = IsHumanTurn() ? humanPlayer : aiPlayer,
+            is_human_turn_after = IsHumanTurn()
+        };
 
         OnBoardUpdated?.Invoke(CreateBoardResponse(GetLastStatelessMove()));
         return true;
@@ -432,7 +533,7 @@ public class GomokuApiClient : MonoBehaviour
         statelessMoveRequesting = true;
 
         string json = BuildRapfiMoveJson(currentPlayer);
-        yield return PostJsonRaw("/api/move", json, responseText =>
+        yield return PostJsonRaw("/api/move", json, (responseText, exchangeRecord) =>
         {
             if (requestRevision != statelessRevision)
                 return;
@@ -444,6 +545,7 @@ public class GomokuApiClient : MonoBehaviour
                 return;
             }
 
+            response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
             HydrateRapfiResponseFromRawJson(response, responseText);
             if (response.move == null)
             {
@@ -536,7 +638,7 @@ public class GomokuApiClient : MonoBehaviour
 
         int requestRevision = statelessRevision;
         string json = BuildRapfiEvaluateMoveJson(humanPlayer, row, col, suggestionWinRate, requestText);
-        yield return PostJsonRaw("/api/evaluate_move", json, responseText =>
+        yield return PostJsonRaw("/api/evaluate_move", json, (responseText, exchangeRecord) =>
         {
             if (requestRevision != statelessRevision)
                 return;
@@ -548,15 +650,35 @@ public class GomokuApiClient : MonoBehaviour
                 return;
             }
 
+            response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
             HydrateRapfiResponseFromRawJson(response, responseText);
             onSuccess?.Invoke(CreateSuggestionResponse(response, row, col));
         });
     }
 
-    private IEnumerator PostJsonRaw(string endpoint, string json, Action<string> onSuccess)
+    private IEnumerator PostJsonRaw(string endpoint, string json, Action<string, ApiExchangeRecord> onSuccess)
     {
         NormalizeServerUrl();
         string url = BuildUrl(endpoint);
+        int requestSeq = ++apiRequestSequence;
+        string requestId = Guid.NewGuid().ToString("D");
+        string boardHash = ComputeBoardHash();
+        string participantCode = string.IsNullOrWhiteSpace(experimentParticipantId)
+            ? string.Empty
+            : GomokuExperimentLogger.BuildParticipantCode(experimentParticipantId);
+        int sessionNo = Mathf.Max(1, experimentSessionNo);
+
+        OnRawApiRequest?.Invoke(new ApiExchangeRecord
+        {
+            request_seq = requestSeq,
+            request_id = requestId,
+            participant_id = participantCode,
+            session_no = sessionNo,
+            endpoint = endpoint,
+            url = url,
+            board_hash = boardHash,
+            request_json = json ?? string.Empty
+        });
 
         using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
         {
@@ -564,8 +686,17 @@ public class GomokuApiClient : MonoBehaviour
             request.uploadHandler = new UploadHandlerRaw(bodyRaw);
             request.downloadHandler = new DownloadHandlerBuffer();
             request.SetRequestHeader("Content-Type", "application/json");
+            request.SetRequestHeader("X-Request-Id", requestId);
+            if (!string.IsNullOrWhiteSpace(participantCode))
+            {
+                request.SetRequestHeader("X-Participant-Id", participantCode);
+                request.SetRequestHeader("X-Session-No", sessionNo.ToString(CultureInfo.InvariantCulture));
+                request.SetRequestHeader("X-Session-Id", participantCode + "_S" + sessionNo.ToString(CultureInfo.InvariantCulture));
+            }
 
+            System.Diagnostics.Stopwatch latency = System.Diagnostics.Stopwatch.StartNew();
             yield return request.SendWebRequest();
+            latency.Stop();
 
             if (request.result != UnityWebRequest.Result.Success)
             {
@@ -574,15 +705,34 @@ public class GomokuApiClient : MonoBehaviour
                 yield break;
             }
 
-            onSuccess?.Invoke(request.downloadHandler.text);
+            string responseText = request.downloadHandler.text;
+            ApiExchangeRecord responseRecord = new ApiExchangeRecord
+            {
+                request_seq = requestSeq,
+                request_id = requestId,
+                participant_id = participantCode,
+                session_no = sessionNo,
+                endpoint = endpoint,
+                url = url,
+                board_hash = boardHash,
+                request_json = json ?? string.Empty,
+                response_raw = responseText,
+                latency_ms = latency.ElapsedMilliseconds
+            };
+            OnRawApiResponse?.Invoke(responseRecord);
+
+            onSuccess?.Invoke(responseText, responseRecord);
         }
     }
 
     private IEnumerator PostJson<T>(string endpoint, string json, Action<T> onSuccess)
     {
-        yield return PostJsonRaw(endpoint, json, responseText =>
+        yield return PostJsonRaw(endpoint, json, (responseText, exchangeRecord) =>
         {
             T response = JsonUtility.FromJson<T>(responseText);
+            if (response is SuggestionResponse suggestion && exchangeRecord != null)
+                suggestion.request_id = exchangeRecord.request_id;
+
             onSuccess?.Invoke(response);
         });
     }
@@ -593,11 +743,32 @@ public class GomokuApiClient : MonoBehaviour
         statelessBoard = new int[boardSize * boardSize];
         statelessGameOver = false;
         statelessWinner = 0;
+        statelessEndReason = "";
         statelessMoveRequesting = false;
         statelessAiMoveQueued = false;
         statelessSuggestionQueued = false;
         statelessMoveHistory.Clear();
         statelessRevision++;
+    }
+
+    private string ComputeBoardHash()
+    {
+        if (statelessBoard == null || statelessBoard.Length == 0)
+            return "unavailable";
+
+        unchecked
+        {
+            ulong hash = 14695981039346656037UL;
+            for (int i = 0; i < statelessBoard.Length; i++)
+            {
+                hash ^= (byte)(statelessBoard[i] & 0xff);
+                hash *= 1099511628211UL;
+            }
+
+            hash ^= (uint)statelessRevision;
+            hash *= 1099511628211UL;
+            return hash.ToString("x16", CultureInfo.InvariantCulture);
+        }
     }
 
     private void EnsureStatelessBoard()
@@ -621,6 +792,7 @@ public class GomokuApiClient : MonoBehaviour
             last_move = lastMove,
             game_over = statelessGameOver,
             winner = statelessWinner,
+            end_reason = statelessEndReason,
             cols = boardSize,
             rows = boardSize,
             n_in_row = nInRow,
@@ -1052,6 +1224,7 @@ public class GomokuApiClient : MonoBehaviour
         {
             statelessGameOver = true;
             statelessWinner = player;
+            statelessEndReason = "five_in_row";
             return;
         }
 
@@ -1059,6 +1232,15 @@ public class GomokuApiClient : MonoBehaviour
         {
             statelessGameOver = true;
             statelessWinner = 0;
+            statelessEndReason = "draw";
+            return;
+        }
+
+        if (!IsWinStillPossibleForAnyPlayer())
+        {
+            statelessGameOver = true;
+            statelessWinner = 0;
+            statelessEndReason = "no_possible_five";
         }
     }
 
@@ -1107,6 +1289,50 @@ public class GomokuApiClient : MonoBehaviour
         return true;
     }
 
+    private bool IsWinStillPossibleForAnyPlayer()
+    {
+        return HasPossibleNInRowWindow(humanPlayer) || HasPossibleNInRowWindow(aiPlayer);
+    }
+
+    private bool HasPossibleNInRowWindow(int player)
+    {
+        return HasPossibleNInRowWindow(player, 1, 0) ||
+               HasPossibleNInRowWindow(player, 0, 1) ||
+               HasPossibleNInRowWindow(player, 1, 1) ||
+               HasPossibleNInRowWindow(player, 1, -1);
+    }
+
+    private bool HasPossibleNInRowWindow(int player, int dRow, int dCol)
+    {
+        for (int row = 0; row < boardSize; row++)
+        {
+            for (int col = 0; col < boardSize; col++)
+            {
+                if (IsPossibleNInRowWindow(row, col, dRow, dCol, player))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsPossibleNInRowWindow(int row, int col, int dRow, int dCol, int player)
+    {
+        int endRow = row + dRow * (nInRow - 1);
+        int endCol = col + dCol * (nInRow - 1);
+        if (!IsInBounds(endRow, endCol))
+            return false;
+
+        for (int i = 0; i < nInRow; i++)
+        {
+            int cell = statelessBoard[ToIndex(row + dRow * i, col + dCol * i)];
+            if (cell != 0 && cell != player)
+                return false;
+        }
+
+        return true;
+    }
+
     private int CountStatelessStones(int player)
     {
         EnsureStatelessBoard();
@@ -1114,6 +1340,19 @@ public class GomokuApiClient : MonoBehaviour
         for (int i = 0; i < statelessBoard.Length; i++)
         {
             if (statelessBoard[i] == player)
+                count++;
+        }
+
+        return count;
+    }
+
+    private int CountOccupiedStatelessCells()
+    {
+        EnsureStatelessBoard();
+        int count = 0;
+        for (int i = 0; i < statelessBoard.Length; i++)
+        {
+            if (statelessBoard[i] != 0)
                 count++;
         }
 

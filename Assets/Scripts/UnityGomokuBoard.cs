@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Globalization;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -33,14 +34,42 @@ public class UnityGomokuBoard : MonoBehaviour
     public Color opponentLastMoveMarkerOuterColor = new Color(0.02f, 0.02f, 0.02f, 0.95f);
     public Color opponentLastMoveMarkerInnerColor = new Color(1f, 0.22f, 0.08f, 0.95f);
     public string gameStatus = "Playing";
+    [HideInInspector] public string gameEndReason = "";
+    public UndoRecord LastUndoRecord { get; private set; }
 
     private GameObject suggestionMarker;
     private GameObject opponentLastMoveMarker;
+    private int[] renderedBoardSnapshot;
     private int[] localBoard;
     private int localCurrentPlayer = 1;
     private bool localGameOver;
     private int localLastMove = -1;
     private readonly List<int> localMoveHistory = new List<int>();
+
+    public class UndoRecord
+    {
+        public int removed_index;
+        public int removed_row;
+        public int removed_col;
+        public int removed_player;
+        public int removed_ply_no;
+        public int remaining_stones;
+        public int move_history_count_before;
+        public int move_history_count_after;
+        public int revision_before;
+        public int revision_after;
+        public int winner_before;
+        public int winner_after;
+        public bool game_over_before;
+        public bool game_over_after;
+        public string end_reason_before;
+        public string end_reason_after;
+        public string board_hash_before;
+        public string board_hash_after;
+        public int current_player_after;
+        public bool is_human_turn_after;
+        public bool use_api;
+    }
 
     void Start()
     {
@@ -107,8 +136,28 @@ public class UnityGomokuBoard : MonoBehaviour
         }
     }
 
+    public bool IsCellOccupied(int row, int col)
+    {
+        if (!IsCellInBounds(row, col))
+            return false;
+
+        if (useApi && api != null && api.apiMode == GomokuApiClient.ApiMode.RapfiStateless)
+            return api.IsCellOccupied(row, col);
+
+        int index = row * boardSize + col;
+        if (useApi)
+            return renderedBoardSnapshot != null &&
+                   index >= 0 &&
+                   index < renderedBoardSnapshot.Length &&
+                   renderedBoardSnapshot[index] != 0;
+
+        EnsureLocalBoard();
+        return localBoard[index] != 0;
+    }
+
     public bool TryUndoLastMove()
     {
+        LastUndoRecord = null;
         ClearSuggestionMarker();
 
         if (useApi && api != null)
@@ -117,7 +166,9 @@ public class UnityGomokuBoard : MonoBehaviour
             if (undone)
             {
                 gameStatus = "Playing";
+                gameEndReason = "";
                 SetResultPopup(false, "");
+                LastUndoRecord = FromApiUndoRecord(api.LastUndoRecord);
             }
 
             return undone;
@@ -129,6 +180,8 @@ public class UnityGomokuBoard : MonoBehaviour
     public void NewGame()
     {
         gameStatus = "Playing";
+        gameEndReason = "";
+        LastUndoRecord = null;
         localLastMove = -1;
         ClearOpponentLastMoveMarker();
         SetResultPopup(false, "");
@@ -154,6 +207,8 @@ public class UnityGomokuBoard : MonoBehaviour
         localLastMove = -1;
         localMoveHistory.Clear();
         gameStatus = "Playing";
+        gameEndReason = "";
+        LastUndoRecord = null;
         ClearOpponentLastMoveMarker();
         SetResultPopup(false, "");
         RenderLocalBoard();
@@ -165,9 +220,11 @@ public class UnityGomokuBoard : MonoBehaviour
             return;
 
         ApplyBoardSize(FixedBoardSize);
+        StoreRenderedBoardSnapshot(res.board);
         ClearStones();
 
         gameStatus = FormatGameStatus(res.game_over, res.winner);
+        gameEndReason = res.game_over ? (string.IsNullOrWhiteSpace(res.end_reason) ? (res.winner == 0 ? "draw" : "five_in_row") : res.end_reason) : "";
 
         int cellCount = Mathf.Min(res.board.Length, boardSize * boardSize);
         for (int i = 0; i < cellCount; i++)
@@ -211,13 +268,20 @@ public class UnityGomokuBoard : MonoBehaviour
             return;
         }
 
-        ClearSuggestionMarker();
-
-        suggestionMarker = Instantiate(aiSuggestionPrefab, stonesParent);
-        RectTransform rt = suggestionMarker.GetComponent<RectTransform>();
-        rt.anchoredPosition = CellToAnchoredPosition(res.row, res.col);
+        ShowSuggestionByCell(res.row, res.col);
 
         Debug.Log($"AI suggestion: row={res.row}, col={res.col}, win_rate={res.win_rate}");
+    }
+
+    public void ShowSuggestionByCell(int row, int col)
+    {
+        if (aiSuggestionPrefab == null || stonesParent == null)
+            return;
+
+        ClearSuggestionMarker();
+        suggestionMarker = Instantiate(aiSuggestionPrefab, stonesParent);
+        RectTransform rt = suggestionMarker.GetComponent<RectTransform>();
+        rt.anchoredPosition = CellToAnchoredPosition(row, col);
     }
 
     public void ClearSuggestionMarker()
@@ -259,6 +323,28 @@ public class UnityGomokuBoard : MonoBehaviour
             return;
 
         gridDrawer = FindFirstObjectByType<GomokuGridDrawer>();
+    }
+
+    private bool IsCellInBounds(int row, int col)
+    {
+        return row >= 0 && row < boardSize && col >= 0 && col < boardSize;
+    }
+
+    private void StoreRenderedBoardSnapshot(int[] board)
+    {
+        if (board == null)
+        {
+            renderedBoardSnapshot = null;
+            return;
+        }
+
+        int cellCount = boardSize * boardSize;
+        if (renderedBoardSnapshot == null || renderedBoardSnapshot.Length != cellCount)
+            renderedBoardSnapshot = new int[cellCount];
+
+        System.Array.Clear(renderedBoardSnapshot, 0, renderedBoardSnapshot.Length);
+        int copyCount = Mathf.Min(board.Length, renderedBoardSnapshot.Length);
+        System.Array.Copy(board, renderedBoardSnapshot, copyCount);
     }
 
     public Vector2 CellToAnchoredPosition(int row, int col)
@@ -321,6 +407,7 @@ public class UnityGomokuBoard : MonoBehaviour
             return;
 
         previewStone.anchoredPosition = CellToAnchoredPosition(row, col);
+        previewStone.SetAsLastSibling();
     }
 
     private void EnsureLocalBoard()
@@ -359,8 +446,29 @@ public class UnityGomokuBoard : MonoBehaviour
         {
             localGameOver = true;
             gameStatus = localCurrentPlayer == 1 ? "Human wins" : "AI wins";
+            gameEndReason = "five_in_row";
             SetResultPopup(true, localCurrentPlayer == 1 ? "You Win!" : "AI Win!");
             Debug.Log($"[Gomoku] {gameStatus}.");
+            return;
+        }
+
+        if (IsLocalBoardFull())
+        {
+            localGameOver = true;
+            gameStatus = "Draw";
+            gameEndReason = "draw";
+            SetResultPopup(true, "Draw");
+            Debug.Log("[Gomoku] Draw.");
+            return;
+        }
+
+        if (!IsLocalWinStillPossibleForAnyPlayer())
+        {
+            localGameOver = true;
+            gameStatus = "Draw";
+            gameEndReason = "no_possible_five";
+            SetResultPopup(true, "Draw");
+            Debug.Log("[Gomoku] Draw. No possible five-in-a-row remains.");
             return;
         }
 
@@ -369,10 +477,16 @@ public class UnityGomokuBoard : MonoBehaviour
 
     private bool TryUndoLocalLastMove()
     {
+        LastUndoRecord = null;
         EnsureLocalBoard();
         if (localMoveHistory.Count == 0)
             return false;
 
+        string boardHashBefore = ComputeLocalBoardHash();
+        int moveHistoryCountBefore = localMoveHistory.Count;
+        bool gameOverBefore = localGameOver;
+        int winnerBefore = gameStatus == "Human wins" ? 1 : gameStatus == "AI wins" ? 2 : 0;
+        string endReasonBefore = gameEndReason;
         int lastIndex = localMoveHistory[localMoveHistory.Count - 1];
         localMoveHistory.RemoveAt(localMoveHistory.Count - 1);
 
@@ -387,8 +501,33 @@ public class UnityGomokuBoard : MonoBehaviour
         localGameOver = false;
         localLastMove = localMoveHistory.Count > 0 ? localMoveHistory[localMoveHistory.Count - 1] : -1;
         gameStatus = "Playing";
+        gameEndReason = "";
         SetResultPopup(false, "");
         RenderLocalBoard();
+        LastUndoRecord = new UndoRecord
+        {
+            removed_index = lastIndex,
+            removed_row = lastIndex >= 0 ? lastIndex / boardSize : -1,
+            removed_col = lastIndex >= 0 ? lastIndex % boardSize : -1,
+            removed_player = undonePlayer,
+            removed_ply_no = moveHistoryCountBefore,
+            remaining_stones = CountOccupiedLocalCells(),
+            move_history_count_before = moveHistoryCountBefore,
+            move_history_count_after = localMoveHistory.Count,
+            revision_before = -1,
+            revision_after = -1,
+            winner_before = winnerBefore,
+            winner_after = 0,
+            game_over_before = gameOverBefore,
+            game_over_after = localGameOver,
+            end_reason_before = endReasonBefore,
+            end_reason_after = gameEndReason,
+            board_hash_before = boardHashBefore,
+            board_hash_after = ComputeLocalBoardHash(),
+            current_player_after = localCurrentPlayer,
+            is_human_turn_after = localCurrentPlayer == 1,
+            use_api = false
+        };
         return true;
     }
 
@@ -398,6 +537,8 @@ public class UnityGomokuBoard : MonoBehaviour
 
         if (localBoard == null)
             return;
+
+        StoreRenderedBoardSnapshot(localBoard);
 
         for (int i = 0; i < localBoard.Length; i++)
         {
@@ -533,6 +674,126 @@ public class UnityGomokuBoard : MonoBehaviour
         }
 
         return count;
+    }
+
+    private bool IsLocalBoardFull()
+    {
+        for (int i = 0; i < localBoard.Length; i++)
+        {
+            if (localBoard[i] == 0)
+                return false;
+        }
+
+        return true;
+    }
+
+    private int CountOccupiedLocalCells()
+    {
+        int count = 0;
+        if (localBoard == null)
+            return count;
+
+        for (int i = 0; i < localBoard.Length; i++)
+        {
+            if (localBoard[i] != 0)
+                count++;
+        }
+
+        return count;
+    }
+
+    private string ComputeLocalBoardHash()
+    {
+        EnsureLocalBoard();
+        unchecked
+        {
+            ulong hash = 14695981039346656037UL;
+            for (int i = 0; i < localBoard.Length; i++)
+            {
+                hash ^= (byte)(localBoard[i] & 0xff);
+                hash *= 1099511628211UL;
+            }
+
+            hash ^= (uint)localMoveHistory.Count;
+            hash *= 1099511628211UL;
+            return hash.ToString("x16", CultureInfo.InvariantCulture);
+        }
+    }
+
+    private UndoRecord FromApiUndoRecord(GomokuApiClient.UndoRecord apiRecord)
+    {
+        if (apiRecord == null)
+            return null;
+
+        return new UndoRecord
+        {
+            removed_index = apiRecord.removed_index,
+            removed_row = apiRecord.removed_row,
+            removed_col = apiRecord.removed_col,
+            removed_player = apiRecord.removed_player,
+            removed_ply_no = apiRecord.removed_ply_no,
+            remaining_stones = apiRecord.remaining_stones,
+            move_history_count_before = apiRecord.move_history_count_before,
+            move_history_count_after = apiRecord.move_history_count_after,
+            revision_before = apiRecord.revision_before,
+            revision_after = apiRecord.revision_after,
+            winner_before = apiRecord.winner_before,
+            winner_after = apiRecord.winner_after,
+            game_over_before = apiRecord.game_over_before,
+            game_over_after = apiRecord.game_over_after,
+            end_reason_before = apiRecord.end_reason_before,
+            end_reason_after = apiRecord.end_reason_after,
+            board_hash_before = apiRecord.board_hash_before,
+            board_hash_after = apiRecord.board_hash_after,
+            current_player_after = apiRecord.current_player_after,
+            is_human_turn_after = apiRecord.is_human_turn_after,
+            use_api = true
+        };
+    }
+
+    private bool IsLocalWinStillPossibleForAnyPlayer()
+    {
+        return HasPossibleFiveWindow(1) || HasPossibleFiveWindow(2);
+    }
+
+    private bool HasPossibleFiveWindow(int player)
+    {
+        return HasPossibleFiveWindow(player, 1, 0) ||
+               HasPossibleFiveWindow(player, 0, 1) ||
+               HasPossibleFiveWindow(player, 1, 1) ||
+               HasPossibleFiveWindow(player, 1, -1);
+    }
+
+    private bool HasPossibleFiveWindow(int player, int dRow, int dCol)
+    {
+        for (int row = 0; row < boardSize; row++)
+        {
+            for (int col = 0; col < boardSize; col++)
+            {
+                if (IsPossibleFiveWindow(row, col, dRow, dCol, player))
+                    return true;
+            }
+        }
+
+        return false;
+    }
+
+    private bool IsPossibleFiveWindow(int row, int col, int dRow, int dCol, int player)
+    {
+        const int targetLength = 5;
+        int endRow = row + dRow * (targetLength - 1);
+        int endCol = col + dCol * (targetLength - 1);
+        if (endRow < 0 || endRow >= boardSize || endCol < 0 || endCol >= boardSize)
+            return false;
+
+        for (int i = 0; i < targetLength; i++)
+        {
+            int cell = localBoard[(row + dRow * i) * boardSize + col + dCol * i];
+            if (cell != 0 && cell != player)
+                return false;
+        }
+
+        return true;
     }
 
     private void ClearStones()

@@ -277,6 +277,12 @@ public class HapticPlugin : MonoBehaviour
     public bool bButton2h;
     
     public HapticEvents Events;
+
+    /// <summary>
+    /// Keeps device tracking and button input active while allowing an experiment
+    /// condition to suppress every haptic force source.
+    /// </summary>
+    public bool ForceOutputEnabled { get; private set; } = true;
           
 
     public enum BoxType { usableWorkspace, maxWorkspace };
@@ -589,7 +595,15 @@ public class HapticPlugin : MonoBehaviour
     public bool enable_damping = false;
     double[] max_extents = { -0.210, -0.110, -0.085, 0.210, 0.205 , 0.130};
     double[] usable_extents = {-0.08, -0.06, -0.035, 0.08, 0.06, 0.035 };
-    private Matrix4x4 DeviceTransformRaw;   //!< (Readonly) Stylus transform, in device coordinates.
+    private Matrix4x4 DeviceTransformRaw;   //!< Gimbal transform used by the legacy Unity visualization pipeline.
+    private Matrix4x4 DevicePoseMm;         //!< Unscaled device-local pose returned by getTransform(). Translation is mm.
+    private bool devicePoseValid;
+    public bool TipOffsetCorrectionEnabled { get; private set; }
+    public Vector3 TipOffsetDeviceMm { get; private set; }
+    public Vector3 GimbalPositionDeviceMm { get; private set; }
+    public Quaternion GimbalRotationDevice { get; private set; } = Quaternion.identity;
+    public Vector3 TipPositionDeviceMm { get; private set; }
+    public ulong DevicePoseSequence { get; private set; }
     float ScaleFactor = 1.0f;
     [HideInInspector]
     public Vector3 LastContact;
@@ -764,7 +778,7 @@ public class HapticPlugin : MonoBehaviour
 
             // Check status Global FXs
 
-            if (enable_Vibration)
+            if (ForceOutputEnabled && enable_Vibration)
             {
                 EnableVibration();
             }
@@ -773,7 +787,7 @@ public class HapticPlugin : MonoBehaviour
                 DisableVibration();
             }
 
-            if (enable_GloablSpring)
+            if (ForceOutputEnabled && enable_GloablSpring)
             {
                 EnableSpring();
                /* if (SpringAnchorObj != null)
@@ -790,7 +804,7 @@ public class HapticPlugin : MonoBehaviour
                 DisableSpring();
             }
 
-            if (enable_GlobalConstForce)
+            if (ForceOutputEnabled && enable_GlobalConstForce)
             {
                 setConstantForceValues(DeviceIdentifier, Vector3ToDoubleArray(ConstForceGDir), ConstForceGMag);
             }
@@ -808,7 +822,10 @@ public class HapticPlugin : MonoBehaviour
                 ActiveMaterials.Clear();
             }
 
-            SendContactpoints();
+            if (ForceOutputEnabled)
+                SendContactpoints();
+            else
+                resetContactPointInfo(DeviceIdentifier);
             ContactPointsInfo.Clear();
 
         }
@@ -1272,8 +1289,36 @@ public class HapticPlugin : MonoBehaviour
     #endregion
     
     #region Public_Control_Functions 
+    public void SetForceOutputEnabled(bool enabled)
+    {
+        ForceOutputEnabled = enabled;
+        if (enabled || DeviceHHD < 0)
+            return;
+
+        enable_Vibration = false;
+        enable_GloablSpring = false;
+        enable_GlobalConstForce = false;
+        ContactPointsInfo.Clear();
+        ActiveMaterials.Clear();
+
+        Vector3 zero = Vector3.zero;
+        double[] zeroArray = Vector3ToDoubleArray(zero);
+        setVibrationValues(DeviceIdentifier, zeroArray, 0.0, 0.0, 0.0);
+        setSpringValues(DeviceIdentifier, zeroArray, 0.0);
+        setConstantForceValues(DeviceIdentifier, zeroArray, 0.0);
+        setGravityForce(DeviceIdentifier, zeroArray);
+        setForce(DeviceIdentifier, zeroArray, zeroArray);
+        resetContactPointInfo(DeviceIdentifier);
+    }
+
     public void EnableVibration()
     {
+        if (!ForceOutputEnabled)
+        {
+            DisableVibration();
+            return;
+        }
+
         setVibrationValues(DeviceIdentifier, Vector3ToDoubleArray(VibrationGDir), VibrationGMag, VibrationGFrequency, 0.0);
         enable_Vibration = true;
     }
@@ -1286,13 +1331,20 @@ public class HapticPlugin : MonoBehaviour
 
     public void EnableSpring()
     {
+        if (!ForceOutputEnabled)
+        {
+            DisableSpring();
+            return;
+        }
+
         if (SpringAnchorObj != null)
         {
-            setSpringValues(DeviceIdentifier, Vector3ToDoubleArray(gameObject.transform.InverseTransformPoint(SpringAnchorObj.transform.position) / ScaleFactor), SpringGMag);
+            Vector3 anchorDeviceMm = gameObject.transform.InverseTransformPoint(SpringAnchorObj.transform.position) / ScaleFactor;
+            setSpringValues(DeviceIdentifier, Vector3ToDoubleArray(CompensateSpringAnchorForTip(anchorDeviceMm)), SpringGMag);
         }
         else
         {
-            setSpringValues(DeviceIdentifier, Vector3ToDoubleArray(SpringGDir), SpringGMag);
+            setSpringValues(DeviceIdentifier, Vector3ToDoubleArray(CompensateSpringAnchorForTip(SpringGDir)), SpringGMag);
         }
         enable_GloablSpring = true;
 
@@ -1307,6 +1359,12 @@ public class HapticPlugin : MonoBehaviour
 
     public void EnableConstantForce()
     {
+        if (!ForceOutputEnabled)
+        {
+            DisableContantForce();
+            return;
+        }
+
         setConstantForceValues(DeviceIdentifier, Vector3ToDoubleArray(ConstForceGDir), ConstForceGMag);
         enable_GlobalConstForce = true;
     }
@@ -1467,6 +1525,19 @@ public class HapticPlugin : MonoBehaviour
         double[] matInput = new double[16];
         getTransform(DeviceIdentifier, matInput);
 
+        // Preserve the complete getTransform() pose in the device-local frame
+        // and in millimetres. Tip FK is evaluated here, before workspace/world
+        // transformation and before the existing mm->m scaling pipeline.
+        DevicePoseMm = BuildPoseFromColumnMajor(matInput);
+        GimbalPositionDeviceMm = DevicePoseMm.ExtractPosition();
+        GimbalRotationDevice = DevicePoseMm.ExtractRotation();
+        Vector3 rotatedOffsetMm = TipOffsetCorrectionEnabled
+            ? GimbalRotationDevice * TipOffsetDeviceMm
+            : Vector3.zero;
+        TipPositionDeviceMm = GimbalPositionDeviceMm + rotatedOffsetMm;
+        devicePoseValid = true;
+        DevicePoseSequence++;
+
         for (int ii = 0; ii < 16; ii++)
             if (ii % 4 != 3)
                 matInput[ii] *= ScaleFactor;
@@ -1490,6 +1561,72 @@ public class HapticPlugin : MonoBehaviour
         mat.m33 = (float)matInput[15];
         DeviceTransformRaw = mat.transpose;
         
+    }
+
+    private static Matrix4x4 BuildPoseFromColumnMajor(double[] matrix16)
+    {
+        Matrix4x4 matrix;
+        matrix.m00 = (float)matrix16[0];
+        matrix.m01 = (float)matrix16[1];
+        matrix.m02 = (float)matrix16[2];
+        matrix.m03 = (float)matrix16[3];
+        matrix.m10 = (float)matrix16[4];
+        matrix.m11 = (float)matrix16[5];
+        matrix.m12 = (float)matrix16[6];
+        matrix.m13 = (float)matrix16[7];
+        matrix.m20 = (float)matrix16[8];
+        matrix.m21 = (float)matrix16[9];
+        matrix.m22 = (float)matrix16[10];
+        matrix.m23 = (float)matrix16[11];
+        matrix.m30 = (float)matrix16[12];
+        matrix.m31 = (float)matrix16[13];
+        matrix.m32 = (float)matrix16[14];
+        matrix.m33 = (float)matrix16[15];
+        return matrix.transpose;
+    }
+
+    public void SetTipOffsetDeviceMm(Vector3 offsetMm, bool enabled)
+    {
+        TipOffsetDeviceMm = offsetMm;
+        TipOffsetCorrectionEnabled = enabled;
+        if (devicePoseValid)
+        {
+            Vector3 rotatedOffsetMm = enabled ? GimbalRotationDevice * offsetMm : Vector3.zero;
+            TipPositionDeviceMm = GimbalPositionDeviceMm + rotatedOffsetMm;
+        }
+    }
+
+    public bool TryGetDevicePoseMm(out Matrix4x4 poseMm)
+    {
+        poseMm = DevicePoseMm;
+        return devicePoseValid;
+    }
+
+    public Vector3 GetTipPositionWorld()
+    {
+        if (!devicePoseValid)
+            return VisualizationMesh != null ? VisualizationMesh.transform.position : transform.position;
+
+        return transform.TransformPoint(TipPositionDeviceMm * ScaleFactor);
+    }
+
+    public Vector3 GetGimbalPositionWorld()
+    {
+        if (!devicePoseValid)
+            return VisualizationMesh != null ? VisualizationMesh.transform.position : transform.position;
+
+        return transform.TransformPoint(GimbalPositionDeviceMm * ScaleFactor);
+    }
+
+    private Vector3 CompensateSpringAnchorForTip(Vector3 anchorDeviceMm)
+    {
+        if (!TipOffsetCorrectionEnabled || !devicePoseValid)
+            return anchorDeviceMm;
+
+        // Native spring force is evaluated against the gimbal position. Using
+        // anchor_gimbal = target_tip - R*d makes its displacement equal to
+        // target_tip - p_tip without changing the native servo implementation.
+        return anchorDeviceMm - GimbalRotationDevice * TipOffsetDeviceMm;
     }
 
     public void UpdateDeviceInformation()

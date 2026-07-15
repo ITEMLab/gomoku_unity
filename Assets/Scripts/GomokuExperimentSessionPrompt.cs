@@ -1,0 +1,310 @@
+using System;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.UI;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+/// <summary>
+/// Runtime-only participant/session prompt shared by experiment scenes.
+/// Participant 001 and session 1 are placeholders and are used as defaults
+/// only when the corresponding field is left empty.
+/// </summary>
+public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
+{
+    private InputField participantInput;
+    private InputField sessionInput;
+    private RectTransform startButtonRect;
+    private Canvas promptCanvas;
+    private Action<string, int> onConfirmed;
+    private bool submitting;
+
+    public static GomokuExperimentSessionPrompt Show(Canvas canvas, string experimentId, Action<string, int> onConfirmed)
+    {
+        if (canvas == null)
+            return null;
+
+        EnsureUiInput(canvas);
+
+        GameObject overlay = new GameObject(
+            experimentId + "ExperimentSessionPrompt",
+            typeof(RectTransform),
+            typeof(CanvasRenderer),
+            typeof(Image),
+            typeof(GomokuExperimentSessionPrompt));
+        overlay.transform.SetParent(canvas.transform, false);
+        overlay.transform.SetAsLastSibling();
+
+        RectTransform overlayRect = overlay.GetComponent<RectTransform>();
+        overlayRect.anchorMin = Vector2.zero;
+        overlayRect.anchorMax = Vector2.one;
+        overlayRect.offsetMin = Vector2.zero;
+        overlayRect.offsetMax = Vector2.zero;
+
+        Image overlayImage = overlay.GetComponent<Image>();
+        overlayImage.color = new Color(0f, 0f, 0f, 0.58f);
+        overlayImage.raycastTarget = true;
+
+        GomokuExperimentSessionPrompt prompt = overlay.GetComponent<GomokuExperimentSessionPrompt>();
+        prompt.promptCanvas = canvas;
+        prompt.onConfirmed = onConfirmed;
+        prompt.Build(experimentId);
+        return prompt;
+    }
+
+    private static void EnsureUiInput(Canvas canvas)
+    {
+        if (canvas.GetComponent<GraphicRaycaster>() == null)
+            canvas.gameObject.AddComponent<GraphicRaycaster>();
+
+        EventSystem eventSystem = EventSystem.current;
+        if (eventSystem == null)
+            eventSystem = FindFirstObjectByType<EventSystem>();
+
+        if (eventSystem == null)
+        {
+            GameObject eventSystemObject = new GameObject("EventSystem", typeof(EventSystem));
+            eventSystem = eventSystemObject.GetComponent<EventSystem>();
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        UnityEngine.InputSystem.UI.InputSystemUIInputModule inputSystemModule =
+            eventSystem.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+        if (inputSystemModule == null)
+            inputSystemModule = eventSystem.gameObject.AddComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+        inputSystemModule.enabled = true;
+
+        StandaloneInputModule[] legacyModules = FindObjectsByType<StandaloneInputModule>(FindObjectsInactive.Include, FindObjectsSortMode.None);
+        foreach (StandaloneInputModule legacyModule in legacyModules)
+        {
+            if (legacyModule != null)
+                legacyModule.enabled = false;
+        }
+#else
+        StandaloneInputModule standaloneModule = eventSystem.GetComponent<StandaloneInputModule>();
+        if (standaloneModule == null)
+            standaloneModule = eventSystem.gameObject.AddComponent<StandaloneInputModule>();
+        standaloneModule.enabled = true;
+#endif
+    }
+
+    private void Build(string experimentId)
+    {
+        GameObject panel = new GameObject("PromptPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        panel.transform.SetParent(transform, false);
+        RectTransform panelRect = panel.GetComponent<RectTransform>();
+        panelRect.anchorMin = new Vector2(0.5f, 0.5f);
+        panelRect.anchorMax = new Vector2(0.5f, 0.5f);
+        panelRect.pivot = new Vector2(0.5f, 0.5f);
+        panelRect.anchoredPosition = Vector2.zero;
+        panelRect.sizeDelta = new Vector2(460f, 310f);
+
+        Image panelImage = panel.GetComponent<Image>();
+        panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
+        panelImage.raycastTarget = false;
+
+        CreateText(panelRect, "Title", experimentId + " 로그 정보 입력", new Vector2(0f, -28f), new Vector2(400f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        CreateText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -88f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreateText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -144f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+
+        participantInput = CreateInput(panelRect, "ParticipantInput", "001", new Vector2(88f, -88f));
+        sessionInput = CreateInput(panelRect, "SessionInput", "1", new Vector2(88f, -144f));
+
+        Button startButton = CreateButton(panelRect, "StartButton", "시작", new Vector2(0f, -218f), new Vector2(160f, 44f));
+        startButton.onClick.AddListener(Confirm);
+        startButtonRect = startButton.transform as RectTransform;
+
+        CreateText(panelRect, "Hint", "비워두면 기본값 001 / 1로 저장됩니다.", new Vector2(0f, -270f), new Vector2(410f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+    }
+
+    private void Update()
+    {
+        if (submitting || startButtonRect == null)
+            return;
+
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard != null && (keyboard.enterKey.wasPressedThisFrame || keyboard.numpadEnterKey.wasPressedThisFrame))
+        {
+            Confirm();
+            return;
+        }
+
+        Mouse mouse = Mouse.current;
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame && IsInsideStartButton(mouse.position.ReadValue()))
+        {
+            Confirm();
+            return;
+        }
+
+        Pen pen = Pen.current;
+        if (pen != null && pen.tip.wasPressedThisFrame && IsInsideStartButton(pen.position.ReadValue()))
+        {
+            Confirm();
+            return;
+        }
+
+        Touchscreen touchscreen = Touchscreen.current;
+        if (touchscreen != null)
+        {
+            foreach (UnityEngine.InputSystem.Controls.TouchControl touch in touchscreen.touches)
+            {
+                if (touch.press.wasPressedThisFrame && IsInsideStartButton(touch.position.ReadValue()))
+                {
+                    Confirm();
+                    return;
+                }
+            }
+        }
+#else
+        if (Input.GetKeyDown(KeyCode.Return) || Input.GetKeyDown(KeyCode.KeypadEnter))
+        {
+            Confirm();
+            return;
+        }
+
+        if (Input.GetMouseButtonDown(0) && IsInsideStartButton(Input.mousePosition))
+        {
+            Confirm();
+            return;
+        }
+
+        for (int i = 0; i < Input.touchCount; i++)
+        {
+            Touch touch = Input.GetTouch(i);
+            if (touch.phase == TouchPhase.Began && IsInsideStartButton(touch.position))
+            {
+                Confirm();
+                return;
+            }
+        }
+#endif
+    }
+
+    private bool IsInsideStartButton(Vector2 screenPoint)
+    {
+        Camera eventCamera = null;
+        if (promptCanvas != null && promptCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
+            eventCamera = promptCanvas.worldCamera;
+
+        return startButtonRect != null && RectTransformUtility.RectangleContainsScreenPoint(startButtonRect, screenPoint, eventCamera);
+    }
+
+    private void Confirm()
+    {
+        if (submitting)
+            return;
+
+        submitting = true;
+        string participant = participantInput != null ? participantInput.text.Trim() : string.Empty;
+        if (string.IsNullOrWhiteSpace(participant))
+            participant = "001";
+
+        string sessionText = sessionInput != null ? sessionInput.text.Trim() : string.Empty;
+        if (!int.TryParse(string.IsNullOrWhiteSpace(sessionText) ? "1" : sessionText, out int sessionNo))
+            sessionNo = 1;
+
+        onConfirmed?.Invoke(participant, Mathf.Max(1, sessionNo));
+        Destroy(gameObject);
+    }
+
+    private static Text CreateText(RectTransform parent, string name, string value, Vector2 position, Vector2 size, int fontSize, FontStyle style, TextAnchor alignment, Color color)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        obj.transform.SetParent(parent, false);
+        RectTransform rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        Text text = obj.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = fontSize;
+        text.fontStyle = style;
+        text.alignment = alignment;
+        text.color = color;
+        text.text = value;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private static InputField CreateInput(RectTransform parent, string name, string placeholderText, Vector2 position)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(InputField));
+        obj.transform.SetParent(parent, false);
+        RectTransform rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = new Vector2(190f, 38f);
+
+        Image image = obj.GetComponent<Image>();
+        image.color = Color.white;
+        image.raycastTarget = true;
+
+        Text inputText = CreateStretchText(obj.transform, "Text", 20, Color.black);
+        inputText.supportRichText = false;
+        Text placeholder = CreateStretchText(obj.transform, "Placeholder", 20, new Color(0.55f, 0.55f, 0.55f, 0.8f));
+        placeholder.text = placeholderText;
+
+        InputField input = obj.GetComponent<InputField>();
+        input.textComponent = inputText;
+        input.placeholder = placeholder;
+        input.text = string.Empty;
+        input.lineType = InputField.LineType.SingleLine;
+        return input;
+    }
+
+    private static Text CreateStretchText(Transform parent, string name, int fontSize, Color color)
+    {
+        GameObject textObject = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Text));
+        textObject.transform.SetParent(parent, false);
+        RectTransform rect = textObject.GetComponent<RectTransform>();
+        rect.anchorMin = Vector2.zero;
+        rect.anchorMax = Vector2.one;
+        rect.offsetMin = new Vector2(12f, 4f);
+        rect.offsetMax = new Vector2(-12f, -4f);
+
+        Text text = textObject.GetComponent<Text>();
+        text.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
+        text.fontSize = fontSize;
+        text.alignment = TextAnchor.MiddleLeft;
+        text.color = color;
+        text.raycastTarget = false;
+        return text;
+    }
+
+    private static Button CreateButton(RectTransform parent, string name, string label, Vector2 position, Vector2 size)
+    {
+        GameObject obj = new GameObject(name, typeof(RectTransform), typeof(CanvasRenderer), typeof(Image), typeof(Button));
+        obj.transform.SetParent(parent, false);
+        RectTransform rect = obj.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 1f);
+        rect.anchorMax = new Vector2(0.5f, 1f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        rect.anchoredPosition = position;
+        rect.sizeDelta = size;
+
+        Image image = obj.GetComponent<Image>();
+        image.color = new Color(0.12f, 0.28f, 0.62f, 1f);
+        image.raycastTarget = true;
+
+        Button button = obj.GetComponent<Button>();
+        ColorBlock colors = button.colors;
+        colors.highlightedColor = new Color(0.18f, 0.38f, 0.78f, 1f);
+        colors.pressedColor = new Color(0.07f, 0.18f, 0.46f, 1f);
+        button.colors = colors;
+
+        Text buttonText = CreateStretchText(obj.transform, "Text", 21, Color.white);
+        buttonText.fontStyle = FontStyle.Bold;
+        buttonText.alignment = TextAnchor.MiddleCenter;
+        buttonText.rectTransform.offsetMin = Vector2.zero;
+        buttonText.rectTransform.offsetMax = Vector2.zero;
+        buttonText.text = label;
+        return button;
+    }
+}

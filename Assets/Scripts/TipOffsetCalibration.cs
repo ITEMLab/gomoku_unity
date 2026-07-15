@@ -1,0 +1,601 @@
+using System;
+using System.Collections.Generic;
+using System.Globalization;
+using System.IO;
+using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
+using UnityEngine.InputSystem;
+#endif
+
+public enum TipCalibrationState
+{
+    Idle,
+    Collecting,
+    Solved
+}
+
+[Serializable]
+public sealed class TipCalibrationResult
+{
+    public bool success;
+    public Vector3 tipOffsetMm;
+    public Vector3 pivotMm;
+    public float rmsMm;
+    public int sampleCount;
+    public float coneHalfAngleDegrees;
+    public string timestampUtc;
+    public string message;
+}
+
+/// <summary>
+/// Pivot calibration in the device-local coordinate system returned by
+/// Haptics Direct getTransform(). Translation is kept in millimetres.
+/// </summary>
+public sealed class TipOffsetCalibration
+{
+    private struct PoseSample
+    {
+        public Quaternion rotation;
+        public Vector3 translationMm;
+        public Vector3 stylusAxis;
+    }
+
+    public const int MinimumSampleCount = 200;
+    public const float MinimumOrientationDeltaDegrees = 2f;
+    public const float RecommendedConeHalfAngleDegrees = 30f;
+    public const float MaximumAcceptedRmsMm = 3f;
+
+    private readonly List<PoseSample> samples = new List<PoseSample>(512);
+    private Vector3 lastAcceptedAxis;
+    private bool hasLastAcceptedAxis;
+
+    public TipCalibrationState State { get; private set; } = TipCalibrationState.Idle;
+    public Vector3 TipOffsetMm { get; private set; }
+    public Vector3 PivotMm { get; private set; }
+    public float RmsMm { get; private set; }
+    public int SampleCount => samples.Count;
+    public float ConeHalfAngleDegrees => CalculateConeHalfAngle(samples);
+    public float SampleProgress => Mathf.Clamp01(SampleCount / (float)MinimumSampleCount);
+    public float CoverageProgress => Mathf.Clamp01(ConeHalfAngleDegrees / RecommendedConeHalfAngleDegrees);
+    public float OverallProgress => Mathf.Min(SampleProgress, CoverageProgress);
+
+    public void BeginCollection()
+    {
+        samples.Clear();
+        hasLastAcceptedAxis = false;
+        TipOffsetMm = Vector3.zero;
+        PivotMm = Vector3.zero;
+        RmsMm = 0f;
+        State = TipCalibrationState.Collecting;
+    }
+
+    public void CancelCollection()
+    {
+        samples.Clear();
+        hasLastAcceptedAxis = false;
+        State = TipCalibrationState.Idle;
+    }
+
+    public bool TryAddSample(Matrix4x4 devicePoseMm)
+    {
+        if (State != TipCalibrationState.Collecting)
+            return false;
+
+        Quaternion rotation = ExtractUnitRotation(devicePoseMm);
+        Vector3 axis = (rotation * Vector3.forward).normalized;
+        if (hasLastAcceptedAxis && Vector3.Angle(lastAcceptedAxis, axis) < MinimumOrientationDeltaDegrees)
+            return false;
+
+        PoseSample sample = new PoseSample
+        {
+            rotation = rotation,
+            translationMm = ExtractTranslation(devicePoseMm),
+            stylusAxis = axis
+        };
+
+        samples.Add(sample);
+        lastAcceptedAxis = axis;
+        hasLastAcceptedAxis = true;
+        return true;
+    }
+
+    public TipCalibrationResult FinishAndSolve(string jsonPath)
+    {
+        if (State != TipCalibrationState.Collecting)
+            return Failure("캘리브레이션 수집 상태가 아닙니다.");
+
+        float coverage = ConeHalfAngleDegrees;
+        if (samples.Count < MinimumSampleCount)
+            return Failure($"샘플이 부족합니다: {samples.Count}/{MinimumSampleCount}", coverage);
+
+        if (coverage < RecommendedConeHalfAngleDegrees)
+            return Failure($"자세 범위가 부족합니다: {coverage:F1}°/{RecommendedConeHalfAngleDegrees:F0}°", coverage);
+
+        List<int> allIndices = new List<int>(samples.Count);
+        for (int i = 0; i < samples.Count; i++)
+            allIndices.Add(i);
+
+        if (!TrySolve(allIndices, out Vector3 offsetMm, out Vector3 pivotMm))
+            return Failure("최소제곱 행렬이 특이합니다. pitch/yaw 방향을 더 다양하게 움직여 다시 수집하세요.", coverage);
+
+        float[] residuals = CalculateResiduals(offsetMm, pivotMm);
+        List<int> trimmedIndices = new List<int>(allIndices);
+        trimmedIndices.Sort((a, b) => residuals[a].CompareTo(residuals[b]));
+        int keepCount = Mathf.Max(MinimumSampleCount, Mathf.CeilToInt(trimmedIndices.Count * 0.9f));
+        if (keepCount < trimmedIndices.Count)
+            trimmedIndices.RemoveRange(keepCount, trimmedIndices.Count - keepCount);
+
+        if (!TrySolve(trimmedIndices, out offsetMm, out pivotMm))
+            return Failure("트림 후 최소제곱 풀이에 실패했습니다.", coverage);
+
+        float rmsMm = CalculateRms(offsetMm, pivotMm, trimmedIndices);
+        if (rmsMm > MaximumAcceptedRmsMm)
+            return Failure($"RMS {rmsMm:F2}mm가 허용 기준 {MaximumAcceptedRmsMm:F0}mm를 초과했습니다.", coverage, offsetMm, pivotMm, rmsMm);
+
+        TipOffsetMm = offsetMm;
+        PivotMm = pivotMm;
+        RmsMm = rmsMm;
+        State = TipCalibrationState.Solved;
+
+        TipCalibrationResult result = new TipCalibrationResult
+        {
+            success = true,
+            tipOffsetMm = offsetMm,
+            pivotMm = pivotMm,
+            rmsMm = rmsMm,
+            sampleCount = samples.Count,
+            coneHalfAngleDegrees = coverage,
+            timestampUtc = DateTimeOffset.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+            message = "Tip offset calibration solved."
+        };
+
+        Save(jsonPath, result);
+        return result;
+    }
+
+    public bool TryLoad(string jsonPath, out TipCalibrationResult result)
+    {
+        result = null;
+        if (string.IsNullOrWhiteSpace(jsonPath) || !File.Exists(jsonPath))
+            return false;
+
+        try
+        {
+            string json = File.ReadAllText(jsonPath);
+            result = JsonUtility.FromJson<TipCalibrationResult>(json);
+            if (result == null || !result.success || result.rmsMm > MaximumAcceptedRmsMm)
+                return false;
+
+            TipOffsetMm = result.tipOffsetMm;
+            PivotMm = result.pivotMm;
+            RmsMm = result.rmsMm;
+            State = TipCalibrationState.Solved;
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogWarning("[TipCalibration] Failed to load " + jsonPath + ": " + ex.Message);
+            return false;
+        }
+    }
+
+    private TipCalibrationResult Failure(
+        string message,
+        float coverage = 0f,
+        Vector3 offsetMm = default(Vector3),
+        Vector3 pivotMm = default(Vector3),
+        float rmsMm = 0f)
+    {
+        TipCalibrationResult result = new TipCalibrationResult
+        {
+            success = false,
+            tipOffsetMm = offsetMm,
+            pivotMm = pivotMm,
+            rmsMm = rmsMm,
+            sampleCount = samples.Count,
+            coneHalfAngleDegrees = coverage,
+            timestampUtc = DateTimeOffset.UtcNow.ToString("o", CultureInfo.InvariantCulture),
+            message = message
+        };
+
+        CancelCollection();
+        return result;
+    }
+
+    private bool TrySolve(List<int> sampleIndices, out Vector3 offsetMm, out Vector3 pivotMm)
+    {
+        double[,] normal = new double[6, 6];
+        double[] rhs = new double[6];
+
+        for (int n = 0; n < sampleIndices.Count; n++)
+        {
+            PoseSample sample = samples[sampleIndices[n]];
+            Matrix4x4 r = Matrix4x4.Rotate(sample.rotation);
+
+            for (int row = 0; row < 3; row++)
+            {
+                double[] a = new double[6];
+                a[0] = r[row, 0];
+                a[1] = r[row, 1];
+                a[2] = r[row, 2];
+                a[3 + row] = -1.0;
+                double b = -sample.translationMm[row];
+
+                for (int i = 0; i < 6; i++)
+                {
+                    rhs[i] += a[i] * b;
+                    for (int j = i; j < 6; j++)
+                        normal[i, j] += a[i] * a[j];
+                }
+            }
+        }
+
+        for (int i = 0; i < 6; i++)
+            for (int j = 0; j < i; j++)
+                normal[i, j] = normal[j, i];
+
+        if (!TryGaussianElimination(normal, rhs, out double[] x))
+        {
+            offsetMm = Vector3.zero;
+            pivotMm = Vector3.zero;
+            return false;
+        }
+
+        offsetMm = new Vector3((float)x[0], (float)x[1], (float)x[2]);
+        pivotMm = new Vector3((float)x[3], (float)x[4], (float)x[5]);
+        return IsFinite(offsetMm) && IsFinite(pivotMm);
+    }
+
+    private static bool TryGaussianElimination(double[,] matrix, double[] rhs, out double[] solution)
+    {
+        const int size = 6;
+        solution = new double[size];
+
+        for (int pivot = 0; pivot < size; pivot++)
+        {
+            int bestRow = pivot;
+            double bestValue = Math.Abs(matrix[pivot, pivot]);
+            for (int row = pivot + 1; row < size; row++)
+            {
+                double value = Math.Abs(matrix[row, pivot]);
+                if (value > bestValue)
+                {
+                    bestValue = value;
+                    bestRow = row;
+                }
+            }
+
+            if (bestValue < 1e-10)
+                return false;
+
+            if (bestRow != pivot)
+            {
+                for (int col = pivot; col < size; col++)
+                {
+                    double temp = matrix[pivot, col];
+                    matrix[pivot, col] = matrix[bestRow, col];
+                    matrix[bestRow, col] = temp;
+                }
+
+                double rhsTemp = rhs[pivot];
+                rhs[pivot] = rhs[bestRow];
+                rhs[bestRow] = rhsTemp;
+            }
+
+            double divisor = matrix[pivot, pivot];
+            for (int col = pivot; col < size; col++)
+                matrix[pivot, col] /= divisor;
+            rhs[pivot] /= divisor;
+
+            for (int row = 0; row < size; row++)
+            {
+                if (row == pivot)
+                    continue;
+
+                double factor = matrix[row, pivot];
+                if (Math.Abs(factor) < 1e-16)
+                    continue;
+
+                for (int col = pivot; col < size; col++)
+                    matrix[row, col] -= factor * matrix[pivot, col];
+                rhs[row] -= factor * rhs[pivot];
+            }
+        }
+
+        Array.Copy(rhs, solution, size);
+        return true;
+    }
+
+    private float[] CalculateResiduals(Vector3 offsetMm, Vector3 pivotMm)
+    {
+        float[] residuals = new float[samples.Count];
+        for (int i = 0; i < samples.Count; i++)
+            residuals[i] = GetResidual(samples[i], offsetMm, pivotMm).magnitude;
+        return residuals;
+    }
+
+    private float CalculateRms(Vector3 offsetMm, Vector3 pivotMm, List<int> indices)
+    {
+        double sumSquared = 0.0;
+        for (int i = 0; i < indices.Count; i++)
+            sumSquared += GetResidual(samples[indices[i]], offsetMm, pivotMm).sqrMagnitude;
+        return indices.Count > 0 ? (float)Math.Sqrt(sumSquared / indices.Count) : float.PositiveInfinity;
+    }
+
+    private static Vector3 GetResidual(PoseSample sample, Vector3 offsetMm, Vector3 pivotMm)
+    {
+        return sample.rotation * offsetMm + sample.translationMm - pivotMm;
+    }
+
+    private static float CalculateConeHalfAngle(List<PoseSample> poseSamples)
+    {
+        if (poseSamples.Count < 2)
+            return 0f;
+
+        Vector3 mean = Vector3.zero;
+        for (int i = 0; i < poseSamples.Count; i++)
+            mean += poseSamples[i].stylusAxis;
+        if (mean.sqrMagnitude < 0.000001f)
+            mean = poseSamples[0].stylusAxis;
+        mean.Normalize();
+
+        float maximum = 0f;
+        for (int i = 0; i < poseSamples.Count; i++)
+            maximum = Mathf.Max(maximum, Vector3.Angle(mean, poseSamples[i].stylusAxis));
+        return maximum;
+    }
+
+    private static Quaternion ExtractUnitRotation(Matrix4x4 matrix)
+    {
+        Vector3 forward = matrix.GetColumn(2);
+        Vector3 up = matrix.GetColumn(1);
+        if (forward.sqrMagnitude < 0.000001f || up.sqrMagnitude < 0.000001f)
+            return Quaternion.identity;
+        return Quaternion.LookRotation(forward.normalized, up.normalized);
+    }
+
+    private static Vector3 ExtractTranslation(Matrix4x4 matrix)
+    {
+        return new Vector3(matrix.m03, matrix.m13, matrix.m23);
+    }
+
+    private static bool IsFinite(Vector3 value)
+    {
+        return !(float.IsNaN(value.x) || float.IsInfinity(value.x) ||
+                 float.IsNaN(value.y) || float.IsInfinity(value.y) ||
+                 float.IsNaN(value.z) || float.IsInfinity(value.z));
+    }
+
+    private static void Save(string jsonPath, TipCalibrationResult result)
+    {
+        try
+        {
+            string directory = Path.GetDirectoryName(jsonPath);
+            if (!string.IsNullOrWhiteSpace(directory))
+                Directory.CreateDirectory(directory);
+            File.WriteAllText(jsonPath, JsonUtility.ToJson(result, true));
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[TipCalibration] Failed to save " + jsonPath + ": " + ex.Message);
+        }
+    }
+}
+
+/// <summary>
+/// Developer-only F9/F10 runtime controller. Its OnGUI panel is only visible
+/// while collecting, validating, or briefly reporting a result.
+/// </summary>
+public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
+{
+    public KeyCode calibrationKey = KeyCode.F9;
+    public KeyCode validationKey = KeyCode.F10;
+    public string calibrationFileName = "tip_calibration.json";
+
+    public event Action<TipCalibrationResult> CalibrationFinished;
+
+    private readonly TipOffsetCalibration calibration = new TipOffsetCalibration();
+    private readonly List<Vector3> validationTipPositionsMm = new List<Vector3>(1000);
+    private HapticPlugin hapticPlugin;
+    private ulong lastPoseSequence;
+    private bool validationActive;
+    private string transientMessage = string.Empty;
+    private float transientMessageUntil;
+    private GUIStyle statusStyle;
+
+    public TipOffsetCalibration Calibration => calibration;
+    public bool ValidationActive => validationActive;
+    public string CalibrationPath => Path.Combine(Application.streamingAssetsPath, calibrationFileName);
+
+    public void Configure(HapticPlugin plugin, KeyCode startStopKey, KeyCode residualCheckKey)
+    {
+        hapticPlugin = plugin;
+        calibrationKey = startStopKey;
+        validationKey = residualCheckKey;
+
+        if (hapticPlugin == null)
+        {
+            Debug.LogWarning("[TipCalibration] HapticPlugin is not assigned; correction remains disabled.");
+            return;
+        }
+
+        if (calibration.TryLoad(CalibrationPath, out TipCalibrationResult loaded))
+        {
+            hapticPlugin.SetTipOffsetDeviceMm(loaded.tipOffsetMm, true);
+            Debug.Log($"[TipCalibration] Loaded d={loaded.tipOffsetMm} mm, RMS={loaded.rmsMm:F2} mm, n={loaded.sampleCount}.");
+        }
+        else
+        {
+            hapticPlugin.SetTipOffsetDeviceMm(Vector3.zero, false);
+            Debug.LogWarning("[TipCalibration] No valid calibration file at " + CalibrationPath + ". Using legacy gimbal position fallback.");
+        }
+    }
+
+    private void Update()
+    {
+        if (hapticPlugin == null)
+            return;
+
+        if (WasPressed(calibrationKey))
+            ToggleCalibration();
+
+        if (WasPressed(validationKey))
+            ToggleValidation();
+
+        if (hapticPlugin.DevicePoseSequence == lastPoseSequence)
+            return;
+
+        lastPoseSequence = hapticPlugin.DevicePoseSequence;
+        if (!hapticPlugin.TryGetDevicePoseMm(out Matrix4x4 poseMm))
+            return;
+
+        if (calibration.State == TipCalibrationState.Collecting)
+            calibration.TryAddSample(poseMm);
+
+        if (validationActive)
+        {
+            validationTipPositionsMm.Add(hapticPlugin.TipPositionDeviceMm);
+            if (validationTipPositionsMm.Count > 1000)
+                validationTipPositionsMm.RemoveAt(0);
+        }
+    }
+
+    private void ToggleCalibration()
+    {
+        validationActive = false;
+        validationTipPositionsMm.Clear();
+
+        if (calibration.State != TipCalibrationState.Collecting)
+        {
+            hapticPlugin.SetTipOffsetDeviceMm(Vector3.zero, false);
+            calibration.BeginCollection();
+            transientMessage = "Tip calibration collecting";
+            transientMessageUntil = float.PositiveInfinity;
+            Debug.Log("[TipCalibration] F9 started pivot sample collection. Keep the tip fixed in the divot and sweep pitch/yaw.");
+            return;
+        }
+
+        TipCalibrationResult result = calibration.FinishAndSolve(CalibrationPath);
+        if (result.success)
+        {
+            hapticPlugin.SetTipOffsetDeviceMm(result.tipOffsetMm, true);
+            transientMessage = $"Solved: d={result.tipOffsetMm} mm, RMS={result.rmsMm:F2} mm";
+            Debug.Log("[TipCalibration] " + transientMessage);
+        }
+        else
+        {
+            hapticPlugin.SetTipOffsetDeviceMm(Vector3.zero, false);
+            transientMessage = "Failed: " + result.message;
+            Debug.LogWarning("[TipCalibration] " + transientMessage);
+        }
+
+        transientMessageUntil = Time.unscaledTime + 10f;
+        CalibrationFinished?.Invoke(result);
+    }
+
+    private void ToggleValidation()
+    {
+        if (calibration.State != TipCalibrationState.Solved || !hapticPlugin.TipOffsetCorrectionEnabled)
+        {
+            transientMessage = "F10 residual check requires a valid solved calibration.";
+            transientMessageUntil = Time.unscaledTime + 6f;
+            Debug.LogWarning("[TipCalibration] " + transientMessage);
+            return;
+        }
+
+        validationActive = !validationActive;
+        validationTipPositionsMm.Clear();
+        transientMessage = validationActive ? "Residual check active" : "Residual check stopped";
+        transientMessageUntil = validationActive ? float.PositiveInfinity : Time.unscaledTime + 5f;
+    }
+
+    private void OnGUI()
+    {
+        bool collecting = calibration.State == TipCalibrationState.Collecting;
+        bool show = collecting || validationActive || Time.unscaledTime < transientMessageUntil;
+        if (!show)
+            return;
+
+        if (statusStyle == null)
+        {
+            statusStyle = new GUIStyle(GUI.skin.label)
+            {
+                fontSize = 16,
+                fontStyle = FontStyle.Bold,
+                normal = { textColor = Color.white },
+                wordWrap = true
+            };
+        }
+
+        Rect box = new Rect(Screen.width - 430f, 18f, 410f, validationActive ? 178f : 156f);
+        GUI.Box(box, GUIContent.none);
+        GUILayout.BeginArea(new Rect(box.x + 14f, box.y + 10f, box.width - 28f, box.height - 20f));
+
+        if (collecting)
+        {
+            GUILayout.Label("TIP CALIBRATION (개발자 모드)", statusStyle);
+            GUILayout.Label($"샘플: {calibration.SampleCount}/{TipOffsetCalibration.MinimumSampleCount} ({calibration.SampleProgress * 100f:F0}%)", statusStyle);
+            GUILayout.Label($"자세 범위: {calibration.ConeHalfAngleDegrees:F1}°/{TipOffsetCalibration.RecommendedConeHalfAngleDegrees:F0}° ({calibration.CoverageProgress * 100f:F0}%)", statusStyle);
+            GUILayout.Label("펜촉은 divot에 고정하고 pitch/yaw만 넓게 회전하세요. F9: 풀이", statusStyle);
+        }
+        else if (validationActive)
+        {
+            Vector3 axisStd = CalculateAxisStandardDeviation(validationTipPositionsMm);
+            float std3d = Mathf.Sqrt(axisStd.sqrMagnitude);
+            string verdict = validationTipPositionsMm.Count >= 30
+                ? (std3d <= 2f ? "PASS (≤ 2mm)" : "FAIL (> 2mm)")
+                : "수집 중";
+            GUILayout.Label("TIP RESIDUAL CHECK (개발자 모드)", statusStyle);
+            GUILayout.Label($"n={validationTipPositionsMm.Count}, σ3D={std3d:F2}mm — {verdict}", statusStyle);
+            GUILayout.Label($"σx={axisStd.x:F2}, σy={axisStd.y:F2}, σz={axisStd.z:F2} mm", statusStyle);
+            GUILayout.Label("펜촉을 divot에 고정하고 pitch/yaw 회전. F10: 종료", statusStyle);
+        }
+        else
+        {
+            GUILayout.Label("TIP CALIBRATION (개발자 모드)", statusStyle);
+            GUILayout.Label(transientMessage, statusStyle);
+        }
+
+        GUILayout.EndArea();
+    }
+
+    private static Vector3 CalculateAxisStandardDeviation(List<Vector3> samples)
+    {
+        if (samples.Count < 2)
+            return Vector3.zero;
+
+        Vector3 mean = Vector3.zero;
+        for (int i = 0; i < samples.Count; i++)
+            mean += samples[i];
+        mean /= samples.Count;
+
+        Vector3 sum = Vector3.zero;
+        for (int i = 0; i < samples.Count; i++)
+        {
+            Vector3 delta = samples[i] - mean;
+            sum += new Vector3(delta.x * delta.x, delta.y * delta.y, delta.z * delta.z);
+        }
+
+        float denominator = samples.Count - 1f;
+        return new Vector3(
+            Mathf.Sqrt(sum.x / denominator),
+            Mathf.Sqrt(sum.y / denominator),
+            Mathf.Sqrt(sum.z / denominator));
+    }
+
+    private static bool WasPressed(KeyCode key)
+    {
+#if ENABLE_INPUT_SYSTEM
+        Keyboard keyboard = Keyboard.current;
+        if (keyboard == null)
+            return false;
+        if (key == KeyCode.F9)
+            return keyboard.f9Key.wasPressedThisFrame;
+        if (key == KeyCode.F10)
+            return keyboard.f10Key.wasPressedThisFrame;
+        return false;
+#else
+        return Input.GetKeyDown(key);
+#endif
+    }
+}
