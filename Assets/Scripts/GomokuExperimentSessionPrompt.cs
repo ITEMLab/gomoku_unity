@@ -8,8 +8,8 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Runtime-only participant/session prompt shared by experiment scenes.
-/// Participant 001 and session 1 are placeholders and are used as defaults
-/// only when the corresponding field is left empty.
+/// Participant 000 is the test default. P000 sessions are assigned
+/// automatically by the experiment controller (S1, S2, S3, ...).
 /// </summary>
 public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
 {
@@ -108,14 +108,14 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         CreateText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -88f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
         CreateText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -144f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
 
-        participantInput = CreateInput(panelRect, "ParticipantInput", "001", new Vector2(88f, -88f));
-        sessionInput = CreateInput(panelRect, "SessionInput", "1", new Vector2(88f, -144f));
+        participantInput = CreateInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -88f));
+        sessionInput = CreateInput(panelRect, "SessionInput", "자동", new Vector2(88f, -144f));
 
         Button startButton = CreateButton(panelRect, "StartButton", "시작", new Vector2(0f, -218f), new Vector2(160f, 44f));
         startButton.onClick.AddListener(Confirm);
         startButtonRect = startButton.transform as RectTransform;
 
-        CreateText(panelRect, "Hint", "비워두면 기본값 001 / 1로 저장됩니다.", new Vector2(0f, -270f), new Vector2(410f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        CreateText(panelRect, "Hint", "비워두면 000이며, P000은 다음 세션 번호로 자동 저장됩니다.", new Vector2(0f, -270f), new Vector2(430f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
     }
 
     private void Update()
@@ -199,7 +199,7 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         submitting = true;
         string participant = participantInput != null ? participantInput.text.Trim() : string.Empty;
         if (string.IsNullOrWhiteSpace(participant))
-            participant = "001";
+            participant = "000";
 
         string sessionText = sessionInput != null ? sessionInput.text.Trim() : string.Empty;
         if (!int.TryParse(string.IsNullOrWhiteSpace(sessionText) ? "1" : sessionText, out int sessionNo))

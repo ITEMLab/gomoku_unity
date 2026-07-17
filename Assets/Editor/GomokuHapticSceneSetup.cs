@@ -128,7 +128,7 @@ public static class GomokuHapticSceneSetup
         xaiTextRect.offsetMax = new Vector2(-20f, -18f);
         Text xaiText = xaiTextObject.GetComponent<Text>();
         xaiText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        xaiText.fontSize = 20;
+        xaiText.fontSize = 22;
         xaiText.lineSpacing = 1.08f;
         xaiText.alignment = TextAnchor.UpperLeft;
         xaiText.color = Color.white;
@@ -241,7 +241,8 @@ public static class GomokuHapticSceneSetup
         virtualTouch.xaiAttractModeKey = KeyCode.Alpha6;
         virtualTouch.xaiHapticBlockModeKey = KeyCode.Alpha7;
         virtualTouch.xaiHapticAttractModeKey = KeyCode.Alpha8;
-        virtualTouch.xaiForceVisualizationToggleKey = KeyCode.F;
+        virtualTouch.xaiForceVisualizationToggleKey = KeyCode.V;
+        virtualTouch.xaiForceMonitorToggleKey = KeyCode.F;
         virtualTouch.xaiMoveMarkerToggleKey = KeyCode.C;
         virtualTouch.virtualTouchKey = KeyCode.T;
         virtualTouch.shadowToggleKey = KeyCode.S;
@@ -278,7 +279,7 @@ public static class GomokuHapticSceneSetup
         virtualTouch.xaiGuideRangeCells = 3.0f;
         virtualTouch.xaiGuideStopCells = 0.3f;
         virtualTouch.xaiGuideSmoothingSeconds = 0.18f;
-        virtualTouch.xaiBlockMaxForce = 0.065f;
+        virtualTouch.xaiBlockMaxForce = 0.032f;
         virtualTouch.xaiBlockRangeCells = 1.8f;
         virtualTouch.xaiBlockAnchorLeadCells = 1.5f;
         virtualTouch.xaiConfidenceMinForceMultiplier = 0.45f;
@@ -291,7 +292,7 @@ public static class GomokuHapticSceneSetup
         virtualTouch.xaiAttractStopCells = 0.04f;
         virtualTouch.xaiAttractAnchorLeadCells = virtualTouch.xaiBlockAnchorLeadCells;
         virtualTouch.xaiAttractStabilityCells = 0.18f;
-        virtualTouch.xaiForceVectorThickness = 7f;
+        virtualTouch.xaiForceVectorThickness = 12f;
         virtualTouch.xaiAiMarkerSize = 74f;
         virtualTouch.xaiUserMarkerSize = 74f;
         virtualTouch.xaiMarkerStatsFontSize = 16;

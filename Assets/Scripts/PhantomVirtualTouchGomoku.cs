@@ -4,6 +4,7 @@ using UnityEngine.EventSystems;
 using UnityEngine.UI;
 using System.Collections;
 using System;
+using System.IO;
 #if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 #endif
@@ -63,7 +64,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public KeyCode forceTestModeKey = KeyCode.F11;
     public KeyCode forceTestAttractiveKey = KeyCode.A;
     public KeyCode forceTestRepulsiveKey = KeyCode.R;
-    public KeyCode xaiForceVisualizationToggleKey = KeyCode.F;
+    public KeyCode forceTestDiscomfortKey = KeyCode.Z;
+    public KeyCode xaiForceVisualizationToggleKey = KeyCode.V;
+    public KeyCode xaiForceMonitorToggleKey = KeyCode.F;
     public KeyCode xaiMoveMarkerToggleKey = KeyCode.C;
     public KeyCode virtualTouchKey = KeyCode.T;
     public KeyCode shadowToggleKey = KeyCode.S;
@@ -88,13 +91,17 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public bool enableTipOffsetCorrection = true;
     public KeyCode tipCalibrationKey = KeyCode.F9;
     public KeyCode tipResidualCheckKey = KeyCode.F10;
+    [Tooltip("Save the current tip offset and four board corners as the preferred calibration profile.")]
+    public KeyCode saveCalibrationProfileKey = KeyCode.F5;
+    [Tooltip("Restore the preferred tip offset and four board corners.")]
+    public KeyCode loadCalibrationProfileKey = KeyCode.F6;
     public TipOffsetCalibrationRuntime tipCalibrationRuntime;
 
     [Header("Experiment Logging")]
     public bool experimentLoggingEnabled = true;
     public bool promptExperimentSessionOnStart = true;
     public GomokuExperimentLogger experimentLogger;
-    public string experimentParticipantId = "001";
+    public string experimentParticipantId = "000";
     public int experimentSessionNo = 1;
     public string experimentId = "Exp1";
     public string experimentOrderPos = string.Empty;
@@ -115,12 +122,24 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public string aiServerUrl = "http://127.0.0.1:5000";
     public float aiStatusCheckInterval = 2f;
     public string calibrationPrefsKey = "PhantomTouchGomokuCalibration";
+    private const string TipCorrectedBoardCalibrationSuffix = ".TipOffsetV1";
+    private const string SharedCalibrationSavedAtSuffix = ".savedAtUtc";
 
     [Header("Input Safety")]
     public bool enableScreenTouchInput = true;
     public float startupInputDelay = 1.0f;
     public float touchDebounceSeconds = 0.45f;
     public float undoDebounceSeconds = 0.30f;
+    [Tooltip("Treat repeated pen-down events as one click until the stylus is physically lifted from the calibrated board plane.")]
+    public bool requireStylusLiftBetweenTouches = true;
+    [Tooltip("Board-normal (local Z) distance required to re-arm pen touch input after a press.")]
+    [Range(0.002f, 0.03f)] public float stylusTouchReleaseDistance = 0.010f;
+    [Tooltip("The stylus must remain beyond the board-normal release distance for this long before another pen touch is accepted.")]
+    [Range(0f, 0.25f)] public float stylusTouchReleaseHoldSeconds = 0.08f;
+    [Tooltip("Maximum board-surface distance used to associate a touchscreen press with the Geomagic stylus.")]
+    [Range(0.002f, 0.03f)] public float stylusTouchAssociationDistance = 0.015f;
+    [Tooltip("Maximum cell distance between the touchscreen press and stylus position for pen-touch association.")]
+    [Range(0.25f, 3f)] public float stylusTouchAssociationCells = 1.25f;
     public bool usePressPositionStabilization = true;
     public float pressSampleWindowSeconds = 0.22f;
     public int pressMinimumSamples = 3;
@@ -157,7 +176,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public int xaiMarkerStatsFontSize = 16;
     public Color xaiAiColor = new Color(0.1f, 0.5f, 1f, 0.75f);
     public Color xaiUserIntentColor = new Color(1f, 0.72f, 0.16f, 0.72f);
-    public float xaiBlockMaxForce = 0.065f;
+    public float xaiBlockMaxForce = 0.032f;
     public float xaiBlockRangeCells = 1.8f;
     public float xaiBlockAnchorLeadCells = 1.5f;
     public float xaiConfidenceMinForceMultiplier = 0.45f;
@@ -170,26 +189,31 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     public float xaiAttractStopCells = 0.04f;
     public float xaiAttractAnchorLeadCells = 0.85f;
     public float xaiAttractStabilityCells = 0.18f;
-    public float xaiForceVectorThickness = 7f;
+    public float xaiForceVectorThickness = 12f;
     public Color xaiBlockFieldColor = new Color(1f, 0.12f, 0.08f, 0.18f);
     public Color xaiBlockVectorColor = new Color(1f, 0.08f, 0.04f, 0.9f);
     public Color xaiAttractFieldColor = new Color(0.1f, 0.8f, 1f, 0.08f);
     public Color xaiAttractVectorColor = new Color(0.1f, 0.8f, 1f, 0.9f);
     public Color xaiGuideFieldColor = new Color(0.1f, 0.5f, 1f, 0.12f);
     public Color xaiGuideVectorColor = new Color(0.1f, 0.5f, 1f, 0.78f);
-    public float xaiConflictTimeoutSeconds = 60f;
-    public float xaiTimeoutWarningSeconds = 15f;
+    [Tooltip("Seconds allowed after a user/AI move conflict is confirmed.")]
+    public float xaiConflictTimeoutSeconds = 30f;
+    [Tooltip("Show the countdown only during the final N seconds before conflict timeout.")]
+    public float xaiTimeoutWarningSeconds = 10f;
     public GameObject xaiWinRatePanel;
     public Text xaiWinRateText;
     public GameObject xaiPanel;
     public Text xaiPanelText;
     public GameObject xaiLegendPanel;
+    public Text xaiLegendText;
     public GameObject xaiTimeoutPanel;
     public Text xaiTimeoutText;
 
     [Header("Mode 10 Force Test (Developer Only)")]
-    [Tooltip("Geomagic Touch continuous-force ceiling. Runtime code hard-caps this at 0.88 N.")]
-    [Range(0f, 0.88f)] public float forceTestMaxNewtons = 0.88f;
+    [Tooltip("Selected Mode 10 command ceiling. Numeric keys 1..7 select 3.3, 3.0, 2.5, 2.0, 1.5, 1.0, or 0.5 N.")]
+    [Range(0.5f, 3.3f)] public float forceTestMaxNewtons = 0.5f;
+    [Tooltip("Minimum non-zero command while the position-based force field is active.")]
+    [Range(0f, 0.5f)] public float forceTestMinNewtons = 0.248f;
     public float forceTestRampSeconds = 0.25f;
     [Tooltip("Attractive force is completely disabled inside this radius to prevent direction-flip vibration at the AI target.")]
     [Range(0.05f, 1f)] public float forceTestAttractiveDeadZoneCells = 0.25f;
@@ -197,10 +221,6 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     [Range(0f, 1f)] public float forceTestAttractiveHysteresisCells = 0.15f;
     [Tooltip("Smooths Mode 10 force direction changes without changing the requested force magnitude.")]
     [Range(0.01f, 0.25f)] public float forceTestDirectionSmoothingSeconds = 0.06f;
-    [Tooltip("A measured-force excess lasting this long disables Mode 10 until A/R is selected again or a new conflict begins.")]
-    [Range(0.02f, 0.5f)] public float forceTestOverLimitGraceSeconds = 0.10f;
-    [Tooltip("Optional measured-force tolerance. Keep at zero when 0.88 N must be treated as the sustained upper bound.")]
-    [Range(0f, 0.2f)] public float forceTestOverLimitToleranceNewtons = 0f;
     public GameObject forceTestOutputPanel;
     public Text forceTestOutputText;
     public Image forceTestOutputFill;
@@ -226,6 +246,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private float lastTouchTime = -99f;
     private float lastUndoTime = -999f;
     private int lastScreenTouchFrame = -1;
+    private bool stylusSurfaceTouchLatched;
+    private float stylusTouchReleaseHoldElapsed;
+    private bool stylusPlacementButtonArmed = true;
     private bool calibrationHapticButtonArmed = true;
     private float nextConsoleStatusLogTime;
     private string lastConsoleStatusText = string.Empty;
@@ -257,6 +280,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private bool xaiForceMonitorVisible;
     private bool xaiMoveMarkersVisibleInHapticOnly;
     private float xaiConflictStartedAt;
+    private bool xaiTimeoutWarningShown;
+    private bool xaiTimeoutCountdownVisible;
+    private float xaiTimeoutMessageHideAt = -1f;
     private float xaiForcePeak;
     private float xaiCurrentSpringMagnitude;
     private ForceTestDirection forceTestDirection = ForceTestDirection.Attractive;
@@ -264,8 +290,20 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private Vector3 forceTestCommandWorldNewtons;
     private Vector3 forceTestSmoothedWorldDirection;
     private bool forceTestAttractiveSettled;
-    private float forceTestOverLimitDuration;
-    private bool forceTestSafetyTripped;
+    private int forceTestOptionIndex = 6;
+    private bool forceTestTargetStonePlaced;
+    private Vector2Int forceTestTargetCell = new Vector2Int(-1, -1);
+    private Vector2Int forceTestAiCell = new Vector2Int(-1, -1);
+    private GameObject forceTestTargetMarker;
+    private GomokuExperimentLogger forceTestLogger;
+    private int forceTestGameNo = 1;
+    private int forceTestMoveNo;
+    private static readonly float[] ForceTestOptionNewtons = { 3.3f, 3.0f, 2.5f, 2.0f, 1.5f, 1.0f, 0.5f };
+    private static readonly KeyCode[] ForceTestOptionKeys =
+    {
+        KeyCode.Alpha1, KeyCode.Alpha2, KeyCode.Alpha3, KeyCode.Alpha4,
+        KeyCode.Alpha5, KeyCode.Alpha6, KeyCode.Alpha7
+    };
     private int xaiTurn = 1;
     private GameObject xaiAiMarker;
     private GameObject xaiUserIntentMarker;
@@ -299,6 +337,17 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         public string model_type;
         public string ai_label;
     }
+
+    [System.Serializable]
+    private sealed class FullCalibrationProfile
+    {
+        public string formatVersion = "1.0";
+        public string timestampLocal;
+        public string experimentId;
+        public bool tipOffsetEnabled;
+        public Vector3 tipOffsetDeviceMm;
+        public Vector3[] boardCorners;
+    }
 #pragma warning restore 0649
 
     private void OnEnable()
@@ -328,6 +377,11 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private void OnDisable()
     {
         ClearForceTestOutput();
+        stylusSurfaceTouchLatched = false;
+        stylusTouchReleaseHoldElapsed = 0f;
+        stylusPlacementButtonArmed = true;
+        if (hapticPlugin != null)
+            hapticPlugin.SetContactForceOutputEnabled(true);
 
         if (hapticPlugin != null && hapticPlugin.Events != null)
         {
@@ -377,7 +431,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         ConfigureTipOffsetCalibration();
         ApplyHapticForceOutputForCurrentMode();
 
-        if (!TryLoadCalibration() && autoStartCalibration)
+        if (!TryLoadCalibration() && !TryLoadPreferredCalibrationProfile(false) && autoStartCalibration)
             ResetCalibration(false);
 
         ConfigureExperimentSession();
@@ -398,45 +452,63 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (unityBoard == null)
             return;
 
+        if (WasKeyPressed(saveCalibrationProfileKey))
+            SaveFullCalibrationProfile(true);
+
+        if (WasKeyPressed(loadCalibrationProfileKey))
+            TryLoadPreferredCalibrationProfile(true);
+
+        UpdateStylusTouchLiftGate();
+        UpdateXaiTimeoutNotification();
+        if (xaiConflictActive && UpdateSharedXaiConflictTimeout())
+        {
+            UpdateStatusText();
+            return;
+        }
+
         ProcessScreenBoardInput();
 
         if (stylusTip != null)
             RecordPressPositionSample();
 
         bool forceTestModeShortcutPressed = WasForceTestModeShortcutPressed();
+        bool forceTestOptionSelected = inputMode == 10 && TrySelectForceTestOptionFromKeyboard();
 
-        if (WasKeyPressed(practiceModeKey) && !forceTestModeShortcutPressed)
-            SetInputMode(0);
+        if (!forceTestOptionSelected)
+        {
+            if (WasKeyPressed(practiceModeKey) && !forceTestModeShortcutPressed)
+                SetInputMode(0);
 
-        if (WasKeyPressed(manualModeKey))
-            SetInputMode(1);
+            if (WasKeyPressed(manualModeKey))
+                SetInputMode(1);
 
-        if (WasKeyPressed(aiAssistModeKey))
-            SetInputMode(2);
+            if (WasKeyPressed(aiAssistModeKey))
+                SetInputMode(2);
 
-        if (WasKeyPressed(remoteControlModeKey))
-            SetInputMode(3);
+            if (WasKeyPressed(remoteControlModeKey))
+                SetInputMode(3);
 
-        if (WasKeyPressed(sharedXaiModeKey))
-            SetInputMode(4);
+            if (WasKeyPressed(sharedXaiModeKey))
+                SetInputMode(4);
 
-        if (WasKeyPressed(xaiBlockModeKey))
-            SetInputMode(5);
+            if (WasKeyPressed(xaiBlockModeKey))
+                SetInputMode(5);
 
-        if (WasKeyPressed(xaiAttractModeKey))
-            SetInputMode(6);
+            if (WasKeyPressed(xaiAttractModeKey))
+                SetInputMode(6);
 
-        if (WasKeyPressed(xaiHapticBlockModeKey))
-            SetInputMode(7);
+            if (WasKeyPressed(xaiHapticBlockModeKey))
+                SetInputMode(7);
 
-        if (WasKeyPressed(xaiHapticAttractModeKey))
-            SetInputMode(8);
+            if (WasKeyPressed(xaiHapticAttractModeKey))
+                SetInputMode(8);
 
-        if (WasKeyPressed(explicitXaiOnlyModeKey))
-            SetInputMode(9);
+            if (WasKeyPressed(explicitXaiOnlyModeKey))
+                SetInputMode(9);
 
-        if (forceTestModeShortcutPressed || WasKeyPressed(forceTestModeKey))
-            SetInputMode(10);
+            if (forceTestModeShortcutPressed || WasKeyPressed(forceTestModeKey))
+                SetInputMode(10);
+        }
 
         if (inputMode == 10)
         {
@@ -444,10 +516,16 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 SetForceTestDirection(ForceTestDirection.Attractive);
             else if (WasKeyPressed(forceTestRepulsiveKey))
                 SetForceTestDirection(ForceTestDirection.Repulsive);
+
+            if (WasKeyPressed(forceTestDiscomfortKey))
+                LogForceTestDiscomfort();
         }
 
         if (WasKeyPressed(xaiForceVisualizationToggleKey))
             ToggleXaiForceVisualization();
+
+        if (WasKeyPressed(xaiForceMonitorToggleKey))
+            ToggleXaiForceMonitor();
 
         if (WasKeyPressed(xaiMoveMarkerToggleKey))
             ToggleHapticOnlyXaiMoveMarkers();
@@ -456,7 +534,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             ResetCalibration();
 
         if (WasKeyPressed(newGameKey))
-            OnNewGameClicked();
+        {
+            if (IsForceTestMode())
+                ResetForceTestBoard(true);
+            else
+                OnNewGameClicked();
+        }
 
         if (WasKeyPressed(shadowToggleKey))
             TriggerToggleStylusShadow();
@@ -534,6 +617,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"cone_half_angle_deg\":" + result.coneHalfAngleDegrees.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
             ",\"timestamp_utc\":\"" + EscapeLogString(result.timestampUtc) + "\"" +
             ",\"message\":\"" + EscapeLogString(result.message) + "\"}";
+
+        if (result.success)
+        {
+            // Board targets and attractive force must share the corrected tip
+            // origin. Corners captured before this solve use the legacy origin.
+            ResetCalibration(true);
+            Debug.LogWarning("[Calibration] Tip offset changed. Recalibrate the four board corners using the corrected stylus tip.");
+        }
 
         FlushPendingTipCalibrationEvent();
     }
@@ -616,14 +707,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         CreatePromptText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -88f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
         CreatePromptText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -144f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
 
-        experimentParticipantInput = CreatePromptInput(panelRect, "ParticipantInput", "001", new Vector2(88f, -88f));
-        experimentSessionInput = CreatePromptInput(panelRect, "SessionInput", "1", new Vector2(88f, -144f));
+        experimentParticipantInput = CreatePromptInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -88f));
+        experimentSessionInput = CreatePromptInput(panelRect, "SessionInput", "자동", new Vector2(88f, -144f));
 
         Button startButton = CreatePromptButton(panelRect, "StartButton", "시작", new Vector2(0f, -218f), new Vector2(160f, 44f));
         startButton.onClick.AddListener(ConfirmExperimentSessionPrompt);
         experimentStartButtonRect = startButton.transform as RectTransform;
 
-        CreatePromptText(panelRect, "Hint", "비워두면 기본값 001 / 1로 저장됩니다.", new Vector2(0f, -270f), new Vector2(410f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        CreatePromptText(panelRect, "Hint", "비워두면 000이며, P000은 다음 세션 번호로 자동 저장됩니다.", new Vector2(0f, -270f), new Vector2(430f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
     }
 
     private void ConfirmExperimentSessionPrompt()
@@ -839,10 +930,16 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void BeginExperimentSession(string participantId, int sessionNo)
     {
-        experimentParticipantId = string.IsNullOrWhiteSpace(participantId) ? "001" : participantId.Trim();
-        experimentSessionNo = Mathf.Max(1, sessionNo);
+        experimentParticipantId = string.IsNullOrWhiteSpace(participantId) ? "000" : participantId.Trim();
         if (string.IsNullOrWhiteSpace(experimentId))
             experimentId = "Exp1";
+
+        string logDirectory = string.IsNullOrWhiteSpace(experimentLogDirectory)
+            ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data"
+            : experimentLogDirectory;
+        experimentSessionNo = GomokuExperimentLogger.IsAutomaticTestParticipant(experimentParticipantId)
+            ? GomokuExperimentLogger.FindNextSessionNumber(logDirectory, experimentId, experimentParticipantId)
+            : Mathf.Max(1, sessionNo);
 
         if (unityBoard != null && unityBoard.api != null)
             unityBoard.api.SetExperimentSession(experimentParticipantId, experimentSessionNo);
@@ -892,8 +989,58 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         experimentLogger.CurrentMoveNo = experimentMoveNo;
     }
 
+    private void EnsureForceTestLogger()
+    {
+        if (!experimentLoggingEnabled || !experimentSessionInitialized || forceTestLogger != null)
+            return;
+
+        GameObject loggerObject = new GameObject("GomokuForceTestLogger");
+        forceTestLogger = loggerObject.AddComponent<GomokuExperimentLogger>();
+        forceTestLogger.loggingEnabled = true;
+        forceTestLogger.initializeOnAwake = false;
+        forceTestLogger.experimentId = "test";
+        forceTestLogger.participantId = experimentParticipantId;
+        forceTestLogger.sessionNo = experimentSessionNo;
+        forceTestLogger.orderPos = experimentOrderPos;
+        forceTestLogger.randomSeed = experimentRandomSeed;
+        forceTestLogger.logDirectory = string.IsNullOrWhiteSpace(experimentLogDirectory)
+            ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data"
+            : experimentLogDirectory;
+        UpdateForceTestLoggerConditions();
+        forceTestLogger.InitializeIfNeeded();
+        forceTestLogger.LogEvent("force_test_session_start",
+            "{\"mode\":10,\"storage\":\"Data/test\"}", forceTestGameNo, forceTestMoveNo);
+        Debug.Log($"[Gomoku][Mode10] Test logging to {forceTestLogger.SessionLogDirectory}");
+    }
+
+    private void UpdateForceTestLoggerConditions()
+    {
+        if (forceTestLogger == null)
+            return;
+
+        forceTestLogger.SetConditions("force_test", GetHapticCondition());
+        forceTestLogger.CurrentGameNo = forceTestGameNo;
+        forceTestLogger.CurrentMoveNo = forceTestMoveNo;
+    }
+
+    private void LogForceTestEvent(string eventType, string payloadJson)
+    {
+        EnsureForceTestLogger();
+        if (forceTestLogger == null)
+            return;
+
+        UpdateForceTestLoggerConditions();
+        forceTestLogger.LogEvent(eventType, payloadJson, forceTestGameNo, forceTestMoveNo);
+    }
+
     private void LogExperimentEvent(string eventType, string payloadJson)
     {
+        if (IsForceTestMode())
+        {
+            LogForceTestEvent(eventType, payloadJson);
+            return;
+        }
+
         if (!experimentLoggingEnabled || !experimentSessionInitialized || experimentLogger == null)
             return;
 
@@ -915,7 +1062,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void SampleHapticStream()
     {
-        if (!experimentLoggingEnabled || !experimentSessionInitialized || experimentLogger == null || stylusTip == null || hapticStreamHz <= 0)
+        GomokuExperimentLogger activeLogger = IsForceTestMode() ? forceTestLogger : experimentLogger;
+        if (!experimentLoggingEnabled || !experimentSessionInitialized || activeLogger == null || stylusTip == null || hapticStreamHz <= 0)
             return;
 
         float period = 1f / Mathf.Max(1, hapticStreamHz);
@@ -945,8 +1093,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         int targetY = assistTargetCell.y;
         Vector3 tipDeviceMm = hapticPlugin != null ? hapticPlugin.TipPositionDeviceMm : Vector3.zero;
         Vector3 actualForceNewtons = hapticPlugin != null ? hapticPlugin.CurrentForce : Vector3.zero;
-        experimentLogger.LogHapticSample(position, velocity, commandedForce, forceActive, targetX, targetY,
-            experimentMoveNo, tipDeviceMm, actualForceNewtons);
+        int activeMoveNo = IsForceTestMode() ? forceTestMoveNo : experimentMoveNo;
+        activeLogger.LogHapticSample(position, velocity, commandedForce, forceActive, targetX, targetY,
+            activeMoveNo, tipDeviceMm, actualForceNewtons);
 
         lastHapticSamplePosition = position;
         lastHapticSampleTime = Time.time;
@@ -973,9 +1122,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             case 8:
                 return "attract";
             case 10:
+                string forceTestLimitLabel = GetForceTestMaxNewtons().ToString("0.00", System.Globalization.CultureInfo.InvariantCulture) + "N";
                 return forceTestDirection == ForceTestDirection.Attractive
-                    ? "force_test_attractive_0.88N"
-                    : "force_test_repulsive_0.88N";
+                    ? "force_test_attractive_" + forceTestLimitLabel
+                    : "force_test_repulsive_" + forceTestLimitLabel;
             default:
                 return "none";
         }
@@ -992,6 +1142,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsCalibrated)
         {
             CaptureNextCalibrationCorner();
+            return;
+        }
+
+        if (IsForceTestMode())
+        {
+            UpdateCurrentCellFromPosition(GetStabilizedPressPosition());
+            HandleForceTestTargetPlacement(currentCell, "Stylus");
             return;
         }
 
@@ -1080,6 +1237,11 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         ToggleXaiForceVisualization();
     }
 
+    public void TriggerToggleXaiForceMonitor()
+    {
+        ToggleXaiForceMonitor();
+    }
+
     public void TriggerToggleHapticOnlyXaiMoveMarkers()
     {
         ToggleHapticOnlyXaiMoveMarkers();
@@ -1113,6 +1275,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             controlButtonsPanel = existing as RectTransform;
             SetRuntimeControlButtonLabel("TouchPlace", "T Stylus");
             SetRuntimeControlButtonLabel("Suggest", "S Shadow");
+            SetRuntimeControlButtonLabel("ForceVisualization", "V Field");
+            SetRuntimeControlButtonLabel("ForceMonitor", "F Output");
             return;
         }
 
@@ -1149,10 +1313,11 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         CreateRuntimeControlButton("Suggest", "S Shadow", new Vector2(left + 2f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerToggleStylusShadow);
         CreateRuntimeControlButton("NewGame", "N New", new Vector2(left + 3f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerNewGame);
         CreateRuntimeControlButton("ResetCalibration", "R Calib", new Vector2(left + 4f * (actionSize.x + gap), -54f), actionSize).onClick.AddListener(TriggerResetCalibration);
-        CreateRuntimeControlButton("ForceVisualization", "F Force", new Vector2(left, -94f), actionSize).onClick.AddListener(TriggerToggleXaiForceVisualization);
-        CreateRuntimeControlButton("MoveMarkers", "C Marks", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerToggleHapticOnlyXaiMoveMarkers);
-        CreateRuntimeControlButton("ForceTestAttractive", "A Attr", new Vector2(left + 2f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerForceTestAttractive);
-        CreateRuntimeControlButton("ForceTestRepulsive", "R Rep", new Vector2(left + 3f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerForceTestRepulsive);
+        CreateRuntimeControlButton("ForceVisualization", "V Field", new Vector2(left, -94f), actionSize).onClick.AddListener(TriggerToggleXaiForceVisualization);
+        CreateRuntimeControlButton("ForceMonitor", "F Output", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerToggleXaiForceMonitor);
+        CreateRuntimeControlButton("MoveMarkers", "C Marks", new Vector2(left + 2f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerToggleHapticOnlyXaiMoveMarkers);
+        CreateRuntimeControlButton("ForceTestAttractive", "A Attr", new Vector2(left + 3f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerForceTestAttractive);
+        CreateRuntimeControlButton("ForceTestRepulsive", "R Block", new Vector2(left + 4f * (actionSize.x + gap), -94f), actionSize).onClick.AddListener(TriggerForceTestRepulsive);
     }
 
     private Button CreateRuntimeControlButton(string name, string label, Vector2 anchoredPosition, Vector2 size)
@@ -1222,6 +1387,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         bool handled = false;
 
 #if ENABLE_INPUT_SYSTEM
+        Pen pen = Pen.current;
+        if (pen != null && pen.tip.wasPressedThisFrame)
+            handled = TryHandleScreenBoardTouch(pen.position.ReadValue(), null, "PenTouch", true);
+
+        if (handled)
+            return;
+
         Touchscreen touchscreen = Touchscreen.current;
         if (touchscreen != null)
         {
@@ -1230,7 +1402,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 if (!touch.press.wasPressedThisFrame)
                     continue;
 
-                handled = TryHandleScreenBoardTouch(touch.position.ReadValue(), null);
+                handled = TryHandleScreenBoardTouch(touch.position.ReadValue(), null, "ScreenTouch", true);
                 if (handled)
                     break;
             }
@@ -1240,8 +1412,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
-            TryHandleScreenBoardTouch(mouse.position.ReadValue(), null);
+        bool penIsStillDown = pen != null && pen.tip.isPressed;
+        if (!stylusSurfaceTouchLatched && !penIsStillDown && mouse != null && mouse.leftButton.wasPressedThisFrame)
+            TryHandleScreenBoardTouch(mouse.position.ReadValue(), null, "Mouse", false);
 #else
         if (Input.touchCount > 0)
         {
@@ -1251,18 +1424,18 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 if (touch.phase != TouchPhase.Began)
                     continue;
 
-                handled = TryHandleScreenBoardTouch(touch.position, null);
+                handled = TryHandleScreenBoardTouch(touch.position, null, "ScreenTouch", true);
                 if (handled)
                     break;
             }
         }
 
         if (!handled && Input.GetMouseButtonDown(0))
-            TryHandleScreenBoardTouch(Input.mousePosition, null);
+            TryHandleScreenBoardTouch(Input.mousePosition, null, "Mouse", false);
 #endif
     }
 
-    private bool TryHandleScreenBoardTouch(Vector2 screenPosition, Camera eventCamera)
+    private bool TryHandleScreenBoardTouch(Vector2 screenPosition, Camera eventCamera, string sourceLabel, bool detectStylusContact)
     {
         if (lastScreenTouchFrame == Time.frameCount)
             return false;
@@ -1271,7 +1444,94 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return false;
 
         lastScreenTouchFrame = Time.frameCount;
-        HandleBoardCellTouch(cell, uv, "ScreenTouch");
+        if (detectStylusContact && requireStylusLiftBetweenTouches && stylusSurfaceTouchLatched)
+        {
+            // A single physical pen contact can be reported first as Pen and then
+            // again as Touchscreen. Once a pen press is latched, consume every
+            // contact-style board event until a real board-normal lift re-arms it.
+            Debug.Log("[Gomoku] Contact event ignored until the stylus is lifted in the board-normal (Z) direction.");
+            return true;
+        }
+
+        bool isStylusContact = detectStylusContact &&
+                                (string.Equals(sourceLabel, "PenTouch", StringComparison.Ordinal) || IsLikelyStylusScreenTouch(cell));
+        if (isStylusContact && requireStylusLiftBetweenTouches)
+        {
+            stylusSurfaceTouchLatched = true;
+            stylusTouchReleaseHoldElapsed = 0f;
+            sourceLabel = "PenTouch";
+        }
+
+        HandleBoardCellTouch(cell, uv, sourceLabel);
+        return true;
+    }
+
+    private void UpdateStylusTouchLiftGate()
+    {
+        if (!requireStylusLiftBetweenTouches)
+        {
+            stylusSurfaceTouchLatched = false;
+            stylusTouchReleaseHoldElapsed = 0f;
+            return;
+        }
+
+        if (!stylusSurfaceTouchLatched)
+        {
+            stylusTouchReleaseHoldElapsed = 0f;
+            return;
+        }
+
+        if (!TryGetStylusBoardSurfaceDistance(out float distance, out _) ||
+            distance < Mathf.Max(0.002f, stylusTouchReleaseDistance))
+        {
+            stylusTouchReleaseHoldElapsed = 0f;
+            return;
+        }
+
+        stylusTouchReleaseHoldElapsed += Time.unscaledDeltaTime;
+        if (stylusTouchReleaseHoldElapsed < Mathf.Max(0f, stylusTouchReleaseHoldSeconds))
+            return;
+
+        stylusSurfaceTouchLatched = false;
+        stylusTouchReleaseHoldElapsed = 0f;
+        Debug.Log($"[Gomoku] Pen touch re-armed after a stable board-normal lift ({distance * 1000f:0.0} mm).");
+    }
+
+    private bool IsLikelyStylusScreenTouch(Vector2Int screenCell)
+    {
+        if (!TryGetStylusBoardSurfaceDistance(out float surfaceDistance, out Vector2Int stylusCell))
+            return false;
+
+        if (surfaceDistance > Mathf.Max(0.002f, stylusTouchAssociationDistance))
+            return false;
+
+        return Vector2.Distance(
+                   new Vector2(screenCell.x, screenCell.y),
+                   new Vector2(stylusCell.x, stylusCell.y)) <= Mathf.Max(0.25f, stylusTouchAssociationCells);
+    }
+
+    private bool TryGetStylusBoardSurfaceDistance(out float distance, out Vector2Int stylusCell)
+    {
+        distance = float.PositiveInfinity;
+        stylusCell = new Vector2Int(-1, -1);
+        if (!IsCalibrated || stylusTip == null || unityBoard == null)
+            return false;
+
+        Vector3 tipWorld = GetHapticTipWorldPosition();
+        Vector2 uv = StylusPositionToBoardUV(tipWorld);
+        uv.x = Mathf.Clamp01(uv.x);
+        uv.y = Mathf.Clamp01(uv.y);
+        Vector3 boardSurface = Bilinear(corners[0], corners[1], corners[2], corners[3], uv.x, uv.y);
+        Vector3 tangentU = BilinearDerivativeU(corners[0], corners[1], corners[2], corners[3], uv.y);
+        Vector3 tangentV = BilinearDerivativeV(corners[0], corners[1], corners[2], corners[3], uv.x);
+        Vector3 boardNormal = Vector3.Cross(tangentU, tangentV);
+        if (boardNormal.sqrMagnitude < 0.00000001f)
+            return false;
+
+        // Only perpendicular lift counts. Lateral movement while the pen remains
+        // pressed must never re-arm the next touch/confirmation step.
+        distance = Mathf.Abs(Vector3.Dot(tipWorld - boardSurface, boardNormal.normalized));
+        stylusCell = unityBoard.UVToCell(uv);
         return true;
     }
 
@@ -1297,6 +1557,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (!CanAcceptTouch())
             return;
+
+        if (IsForceTestMode())
+        {
+            HandleForceTestTargetPlacement(cell, sourceLabel);
+            return;
+        }
 
         if (!unityBoard.IsHumanTurn)
         {
@@ -1364,7 +1630,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     public void ResetCalibration()
     {
-        ResetCalibration(true);
+        // Keep the last complete shared Exp1/Exp2 calibration available until
+        // all four replacement corners have been captured and saved.
+        ResetCalibration(false);
     }
 
     public void ResetCalibration(bool clearSavedCalibration)
@@ -1372,17 +1640,22 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         calibrationIndex = 0;
         loadedSavedCalibration = false;
         calibrationHapticButtonArmed = true;
+        stylusSurfaceTouchLatched = false;
+        stylusTouchReleaseHoldElapsed = 0f;
+        stylusPlacementButtonArmed = true;
         ClearAssistMove();
         for (int i = 0; i < hasCorner.Length; i++)
             hasCorner[i] = false;
 
         if (clearSavedCalibration)
         {
-            PlayerPrefs.DeleteKey(calibrationPrefsKey);
-            PlayerPrefs.DeleteKey(calibrationPrefsKey + ".valid");
+            string storageKey = GetCalibrationStorageKey();
+            PlayerPrefs.DeleteKey(storageKey);
+            PlayerPrefs.DeleteKey(storageKey + ".valid");
+            PlayerPrefs.DeleteKey(storageKey + SharedCalibrationSavedAtSuffix);
             for (int i = 0; i < 4; i++)
             {
-                string prefix = calibrationPrefsKey + "." + i;
+                string prefix = storageKey + "." + i;
                 PlayerPrefs.DeleteKey(prefix + ".x");
                 PlayerPrefs.DeleteKey(prefix + ".y");
                 PlayerPrefs.DeleteKey(prefix + ".z");
@@ -1410,7 +1683,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         }
 
         if (ShouldStylusButtonPlaceMove(0))
-            HandleTouchDown();
+            HandleStylusPlacementButtonPress();
     }
 
     private void OnHapticButton2Click()
@@ -1429,7 +1702,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (ShouldStylusButtonPlaceMove(1))
         {
-            HandleTouchDown();
+            HandleStylusPlacementButtonPress();
             return;
         }
 
@@ -1442,6 +1715,19 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             Debug.LogWarning("[Calibration] Haptic button released. Ready for the next corner.");
 
         calibrationHapticButtonArmed = true;
+        stylusPlacementButtonArmed = true;
+    }
+
+    private void HandleStylusPlacementButtonPress()
+    {
+        if (!stylusPlacementButtonArmed)
+        {
+            Debug.Log("[Gomoku] Repeated stylus-button press ignored until button release.");
+            return;
+        }
+
+        stylusPlacementButtonArmed = false;
+        HandleTouchDown();
     }
 
     private void CaptureCalibrationFromHapticButton(string buttonLabel)
@@ -1508,6 +1794,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         if (unityBoard == null)
             return;
+
+        if (IsForceTestMode())
+        {
+            ResetForceTestBoard(true);
+            return;
+        }
 
         ClearAssistMove();
         waitingForOpponentAi = false;
@@ -1611,6 +1903,21 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         return filteredCount >= Mathf.Max(1, pressMinimumSamples) ? filteredSum / filteredCount : mean;
     }
 
+    private Vector3 GetBoardCalibrationCapturePosition()
+    {
+        Vector3 stabilizedLegacyPosition = GetStabilizedPressPosition();
+        if (!enableTipOffsetCorrection || hapticPlugin == null ||
+            !hapticPlugin.TipOffsetCorrectionEnabled || stylusTip == null)
+        {
+            return stabilizedLegacyPosition;
+        }
+
+        // Preserve the existing stabilized/button input path, but translate the
+        // calibration sample from its legacy transform origin to the FK tip.
+        Vector3 currentTipCorrectionWorld = GetHapticTipWorldPosition() - stylusTip.position;
+        return stabilizedLegacyPosition + currentTipCorrectionWorld;
+    }
+
     private void UpdateCurrentCellFromPosition(Vector3 position)
     {
         currentUV = StylusPositionToBoardUV(position);
@@ -1622,7 +1929,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private void CaptureNextCalibrationCorner()
     {
         int index = Mathf.Clamp(calibrationIndex, 0, 3);
-        corners[index] = GetStabilizedPressPosition();
+        corners[index] = GetBoardCalibrationCapturePosition();
         hasCorner[index] = true;
 
         CreateOrMoveMarker(index);
@@ -1678,7 +1985,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         bool hapticOnlyXai = IsHapticOnlyXaiMode();
         string forceTestStatus = IsForceTestMode()
             ? "\nForce test: " + forceTestDirection.ToString().ToUpperInvariant() +
-              "   continuous cap=" + GetForceTestMaxNewtons().ToString("0.00") + " N"
+              "   selected max=" + GetForceTestMaxNewtons().ToString("0.00") + " N" +
+              "   min=" + GetForceTestMinNewtons().ToString("0.000") + " N"
             : string.Empty;
         bool waitingForUndoToUserTurn = unityBoard != null &&
                                         unityBoard.gameStatus == "Playing" &&
@@ -1709,14 +2017,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             "Game: " + game + "\n" +
             "Mode: " + mode + "\n" +
             "Assist: " + assist + forceTestStatus + "\n" +
-            "Calibration saved: " + (loadedSavedCalibration ? "LOADED" : PlayerPrefs.HasKey(calibrationPrefsKey + ".valid") ? "YES" : "--") + "\n" +
+            "Calibration saved: " + (loadedSavedCalibration ? "LOADED" : PlayerPrefs.HasKey(GetCalibrationStorageKey() + ".valid") ? "YES" : "--") + "\n" +
             "Calibration 1 bottom-left: " + (hasCorner[0] ? "OK" : "--") + "\n" +
             "Calibration 2 bottom-right: " + (hasCorner[1] ? "OK" : "--") + "\n" +
             "Calibration 3 top-right: " + (hasCorner[2] ? "OK" : "--") + "\n" +
             "Calibration 4 top-left: " + (hasCorner[3] ? "OK" : "--") + "\n" +
             "Stylus lower button: " + (stylusLowerButtonTouchEnabled ? "PLACE ON" : "PLACE OFF") + "\n" +
             "Stylus shadow: " + (stylusShadowVisible ? "ON" : "OFF") + "\n" +
-            "Next: " + next + "   Board touch/click: place   T: stylus option   S: shadow   Modes: 0/1/2/3/4/5/6/7/8/9, Shift+0/F11=10   Mode 10: A/R";
+            "Next: " + next + "   Board touch/click: place   T: stylus option   S: shadow   Modes: 0/1/2/3/4/5/6/7/8/9, Shift+0/F11=10   Mode 10: A/R, 1-7 force, Z log, N reset";
     }
 
     private bool IsSharedXaiMode()
@@ -1803,9 +2111,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             case 9:
                 return "9 XAI Only";
             case 10:
+                string forceTestLimitLabel = GetForceTestMaxNewtons().ToString("0.00", System.Globalization.CultureInfo.InvariantCulture);
                 return forceTestDirection == ForceTestDirection.Attractive
-                    ? "10 Force Test (Attractive, 0.88 N max)"
-                    : "10 Force Test (Repulsive, 0.88 N max)";
+                    ? "10 Force Test (Attractive, " + forceTestLimitLabel + " N max)"
+                    : "10 Force Test (Block/Repulsive, " + forceTestLimitLabel + " N max)";
             default:
                 return inputMode.ToString();
         }
@@ -1813,13 +2122,33 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void SetInputMode(int mode)
     {
-        inputMode = Mathf.Clamp(mode, 0, 10);
+        int nextMode = Mathf.Clamp(mode, 0, 10);
+        bool leavingForceTest = inputMode == 10 && nextMode != 10;
+        if (leavingForceTest)
+        {
+            LogForceTestEvent("force_test_exit",
+                "{\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+        }
+
+        inputMode = nextMode;
+        if (IsHapticOnlyXaiMode())
+        {
+            xaiForceVisualizationVisible = true;
+            xaiMoveMarkersVisibleInHapticOnly = true;
+        }
+
         ResetForceTestRuntimeState();
         ClearAssistMove();
         ApplyHapticForceOutputForCurrentMode();
         waitingForOpponentAi = false;
+
+        if (leavingForceTest && unityBoard != null && unityBoard.IsForceTestBoardActive)
+            unityBoard.EndForceTestBoard(true);
+
         UpdateUnityBoardSuggestionVisibility();
-        if (unityBoard != null && unityBoard.IsHumanTurn && (inputMode == 2 || inputMode == 3 || IsSharedXaiMode()))
+        if (IsForceTestMode())
+            BeginForceTestBoard();
+        else if (unityBoard != null && unityBoard.IsHumanTurn && (inputMode == 2 || inputMode == 3 || IsSharedXaiMode()))
             RequestAssistTarget();
 
         LogExperimentEvent("mode_change",
@@ -1832,6 +2161,189 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         Debug.Log($"[Gomoku] Mode {GetInputModeLabel()}.");
     }
 
+    private void BeginForceTestBoard()
+    {
+        SyncForceTestOptionFromConfiguredValue();
+        EnsureForceTestLogger();
+        ResetForceTestBoard(false);
+    }
+
+    private void ResetForceTestBoard(bool advanceGameNumber)
+    {
+        if (!IsForceTestMode() || unityBoard == null)
+            return;
+
+        if (advanceGameNumber)
+            forceTestGameNo++;
+
+        forceTestMoveNo = 0;
+        forceTestTargetStonePlaced = false;
+        ResetForceTestRuntimeState();
+        ClearSharedXaiState(true, true);
+        unityBoard.BeginForceTestBoard();
+
+        int maxIndex = Mathf.Max(0, unityBoard.boardSize - 1);
+        int recommendationIndex = Mathf.Clamp(6, 0, maxIndex);
+        forceTestAiCell = new Vector2Int(recommendationIndex, recommendationIndex);
+        forceTestTargetCell = forceTestDirection == ForceTestDirection.Repulsive
+            ? forceTestAiCell
+            : new Vector2Int(maxIndex, 0);
+
+        xaiAiCell = forceTestAiCell;
+        xaiUserIntentCell = forceTestTargetCell;
+        xaiSuggestionReady = true;
+        xaiIntentReady = true;
+        xaiConflictActive = true;
+        xaiConflictStartedAt = 0f; // Test boards do not use the gameplay timeout.
+        assistTargetCell = forceTestAiCell;
+        assistTargetWorld = CellToWorldPosition(forceTestAiCell.y, forceTestAiCell.x);
+        assistMovePending = true;
+        xaiForceVisualizationVisible = true;
+        SetXaiInfoUiVisible(false);
+
+        if (forceTestDirection == ForceTestDirection.Attractive)
+        {
+            CreateOrUpdateXaiMarker(
+                ref xaiAiMarker,
+                "ForceTest_AIRecommendation",
+                forceTestAiCell.y,
+                forceTestAiCell.x,
+                xaiAiColor,
+                xaiAiMarkerSize,
+                string.Empty);
+        }
+
+        CreateOrUpdateForceTestTargetMarker();
+
+        UpdateForceTestLoggerConditions();
+        string targetType = forceTestDirection == ForceTestDirection.Repulsive ? "repulsive_center_target" : "attractive_edge_target";
+        LogForceTestEvent(advanceGameNumber ? "force_test_board_reset" : "force_test_board_start",
+            "{\"target_type\":\"" + targetType +
+            "\",\"target_row\":" + forceTestTargetCell.y +
+            ",\"target_col\":" + forceTestTargetCell.x +
+            ",\"ai_row\":" + forceTestAiCell.y +
+            ",\"ai_col\":" + forceTestAiCell.x +
+            ",\"target_stone_placed\":" + (forceTestTargetStonePlaced ? "true" : "false") +
+            ",\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"min_force_n\":" + GetForceTestMinNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+
+        UpdateSharedXaiGuiding();
+        UpdateForceTestOutputUi();
+        UpdateStatusText();
+        Debug.Log($"[Gomoku] Mode 10 {targetType} ready at row={forceTestTargetCell.y}, col={forceTestTargetCell.x}; touch the dashed target to place the stone, press Z to record discomfort, N to reset.");
+    }
+
+    private void HandleForceTestTargetPlacement(Vector2Int cell, string sourceLabel)
+    {
+        if (!IsForceTestMode() || unityBoard == null || forceTestTargetStonePlaced)
+            return;
+
+        if (!SameCell(cell, forceTestTargetCell))
+        {
+            Debug.Log($"[Gomoku] Mode 10 placement ignored: use target row={forceTestTargetCell.y}, col={forceTestTargetCell.x}.");
+            return;
+        }
+
+        if (!unityBoard.PlaceForceTestStone(forceTestTargetCell.y, forceTestTargetCell.x))
+            return;
+
+        forceTestTargetStonePlaced = true;
+        forceTestMoveNo = 1;
+        xaiConflictActive = false;
+        assistMovePending = false;
+        ClearXaiMoveMarkers();
+        ClearForceTestOutput();
+        ClearXaiForceVisualization();
+        LogForceTestEvent("force_test_target_placed",
+            "{\"source\":\"" + EscapeLogString(sourceLabel) +
+            "\",\"row\":" + forceTestTargetCell.y +
+            ",\"col\":" + forceTestTargetCell.x +
+            ",\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+        UpdateForceTestOutputUi();
+        Debug.Log("[Gomoku] Mode 10 target stone placed. Press N for a new test board.");
+    }
+
+    private void SyncForceTestOptionFromConfiguredValue()
+    {
+        int nearestIndex = 0;
+        float nearestDistance = float.MaxValue;
+        for (int i = 0; i < ForceTestOptionNewtons.Length; i++)
+        {
+            float distance = Mathf.Abs(forceTestMaxNewtons - ForceTestOptionNewtons[i]);
+            if (distance < nearestDistance)
+            {
+                nearestDistance = distance;
+                nearestIndex = i;
+            }
+        }
+
+        forceTestOptionIndex = nearestIndex;
+        forceTestMaxNewtons = ForceTestOptionNewtons[forceTestOptionIndex];
+    }
+
+    private bool TrySelectForceTestOptionFromKeyboard()
+    {
+        for (int i = 0; i < ForceTestOptionKeys.Length; i++)
+        {
+            if (!WasKeyPressed(ForceTestOptionKeys[i]))
+                continue;
+
+            SetForceTestOption(i);
+            return true;
+        }
+
+        return false;
+    }
+
+    private void SetForceTestOption(int optionIndex)
+    {
+        if (!IsForceTestMode() || optionIndex < 0 || optionIndex >= ForceTestOptionNewtons.Length)
+            return;
+
+        forceTestOptionIndex = optionIndex;
+        forceTestMaxNewtons = ForceTestOptionNewtons[optionIndex];
+        ResetForceTestRuntimeState();
+        ClearForceTestOutput();
+        UpdateForceTestLoggerConditions();
+        LogForceTestEvent("force_test_force_option",
+            "{\"option_key\":" + (optionIndex + 1) +
+            ",\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"min_force_n\":" + GetForceTestMinNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+
+        if (xaiConflictActive)
+            UpdateSharedXaiGuiding();
+
+        UpdateForceTestOutputUi();
+        UpdateStatusText();
+        Debug.Log($"[Gomoku] Mode 10 force option {optionIndex + 1}: max {GetForceTestMaxNewtons():0.000} N, min {GetForceTestMinNewtons():0.000} N.");
+    }
+
+    private void LogForceTestDiscomfort()
+    {
+        if (!IsForceTestMode())
+            return;
+
+        Vector3 actual = hapticPlugin != null ? hapticPlugin.CurrentForce : Vector3.zero;
+        string directionLabel = forceTestDirection == ForceTestDirection.Attractive ? "attractive" : "repulsive";
+        LogForceTestEvent("force_test_discomfort",
+            "{\"direction\":\"" + directionLabel +
+            "\",\"target_type\":\"" + (forceTestDirection == ForceTestDirection.Repulsive ? "repulsive_center_target" : "attractive_edge_target") +
+            "\",\"target_row\":" + forceTestTargetCell.y +
+            ",\"target_col\":" + forceTestTargetCell.x +
+            ",\"ai_row\":" + forceTestAiCell.y +
+            ",\"ai_col\":" + forceTestAiCell.x +
+            ",\"option_key\":" + (forceTestOptionIndex + 1) +
+            ",\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"min_force_n\":" + GetForceTestMinNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"command_force_n\":" + forceTestCommandWorldNewtons.magnitude.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"actual_force_x\":" + actual.x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"actual_force_y\":" + actual.y.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"actual_force_z\":" + actual.z.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"actual_force_n\":" + actual.magnitude.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
+            ",\"target_stone_placed\":" + (forceTestTargetStonePlaced ? "true" : "false") + "}");
+        Debug.Log($"[Gomoku] Mode 10 discomfort recorded: {directionLabel}, selected max={GetForceTestMaxNewtons():0.000} N, actual={actual.magnitude:0.000} N.");
+    }
+
     private void ApplyHapticForceOutputForCurrentMode()
     {
         if (hapticPlugin == null)
@@ -1839,6 +2351,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         bool forceEnabled = inputMode != 0;
         hapticPlugin.SetForceOutputEnabled(forceEnabled);
+        hapticPlugin.SetContactForceOutputEnabled(inputMode != 10);
+        if (inputMode == 10)
+            hapticPlugin.DisableVibration();
         if (!forceEnabled)
             Debug.Log("[Gomoku] Mode 0 Practice: all haptic force output disabled; tracking and touch input remain active.");
     }
@@ -1848,21 +2363,23 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsForceTestMode())
             return;
 
-        ResetForceTestRuntimeState();
-        ClearForceTestOutput();
         forceTestDirection = direction;
-        UpdateExperimentLoggerConditions();
+        ResetForceTestBoard(false);
+        UpdateForceTestLoggerConditions();
 
         string directionLabel = direction == ForceTestDirection.Attractive ? "attractive" : "repulsive";
         LogExperimentEvent("force_test_change",
             "{\"mode\":10" +
             ",\"direction\":\"" + directionLabel + "\"" +
-            ",\"continuous_force_cap_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+            ",\"target_type\":\"" + (direction == ForceTestDirection.Repulsive ? "repulsive_center_target" : "attractive_edge_target") + "\"" +
+            ",\"target_row\":" + forceTestTargetCell.y +
+            ",\"target_col\":" + forceTestTargetCell.x +
+            ",\"ai_row\":" + forceTestAiCell.y +
+            ",\"ai_col\":" + forceTestAiCell.x +
+            ",\"selected_max_n\":" + GetForceTestMaxNewtons().ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
 
-        Debug.Log($"[Gomoku] Mode 10 {directionLabel.ToUpperInvariant()} selected; continuous force cap={GetForceTestMaxNewtons():0.00} N.");
-        if (xaiConflictActive)
-            UpdateSharedXaiGuiding();
-
+        Debug.Log($"[Gomoku] Mode 10 {directionLabel.ToUpperInvariant()} selected; max command={GetForceTestMaxNewtons():0.00} N.");
+        UpdateForceTestOutputUi();
         UpdateStatusText();
     }
 
@@ -1935,23 +2452,25 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         float actualNewtons = hapticPlugin != null ? Mathf.Max(0f, hapticPlugin.MagForce) : 0f;
-        float maxNewtons = GetForceTestMaxNewtons();
+        float maxNewtons = showForceTestDetails ? GetForceTestMaxNewtons() : GetDevicePeakForceNewtons();
         float force01 = maxNewtons > 0.0001f ? Mathf.Clamp01(actualNewtons / maxNewtons) : 0f;
         if (showForceTestDetails)
         {
             float commandedNewtons = forceTestCommandWorldNewtons.magnitude;
             float driverMagnitude = NewtonsToConstantForceMagnitude(commandedNewtons);
-            string directionLabel = forceTestDirection == ForceTestDirection.Attractive ? "Attractive" : "Repulsive";
-            string safetyText = forceTestSafetyTripped
-                ? "\n<size=15><color=#FF6048><b>연속 힘 상한 초과로 안전 정지 · A/R로 재설정</b></color></size>"
-                : string.Empty;
-
+            string directionLabel = forceTestDirection == ForceTestDirection.Attractive ? "Attractive" : "Block (Repulsive)";
+            string targetLabel = forceTestDirection == ForceTestDirection.Attractive
+                ? "AI 추천: (" + forceTestAiCell.y + ", " + forceTestAiCell.x + ") · 착수 목표: (" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ") 보드 끝"
+                : "Block 착수 목표: (" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ")";
             forceTestOutputText.text =
                 "<b>현재 디바이스 총 출력 힘</b>\n" +
                 "<size=42><b>" + actualNewtons.ToString("0.00") + " N</b></size>\n" +
-                "<size=15>" + directionLabel + " · 명령 " + commandedNewtons.ToString("0.00") +
+                "<size=14>" + directionLabel + " · 명령 " + commandedNewtons.ToString("0.00") +
                 " N · 드라이버 " + driverMagnitude.ToString("0.000") +
-                " · 상한 " + maxNewtons.ToString("0.00") + " N</size>" + safetyText;
+                " · 선택 상한 " + maxNewtons.ToString("0.00") + " N</size>\n" +
+                "<size=14><b>" + targetLabel + "</b> · 불편하면 Z 기록</size>\n" +
+                "<size=13><b>1</b>:3.3  <b>2</b>:3.0  <b>3</b>:2.5  <b>4</b>:2.0  <b>5</b>:1.5  <b>6</b>:1.0  <b>7</b>:0.5 N\n" +
+                "최소 0.248 N · Z: 불쾌감 기록 · N: 새 판</size>";
         }
         else
         {
@@ -1978,24 +2497,25 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsXaiForceFeedbackMode())
             return;
 
-        if (inputMode >= 5 && inputMode <= 8)
-        {
-            xaiForceMonitorVisible = !xaiForceMonitorVisible;
-            xaiForceVisualizationVisible = xaiForceMonitorVisible;
-            if (!xaiForceVisualizationVisible)
-                ClearXaiForceVisualization();
-
-            UpdateForceTestOutputUi();
-            Debug.Log("[Gomoku] Mode " + inputMode + " force visualization and device output monitor " +
-                      (xaiForceMonitorVisible ? "shown." : "hidden."));
-            return;
-        }
-
         xaiForceVisualizationVisible = !xaiForceVisualizationVisible;
         if (!xaiForceVisualizationVisible)
             ClearXaiForceVisualization();
 
+        UpdateXaiLegendText();
+        PositionXaiLegendPanelLeftOfBoard();
+
         Debug.Log("[Gomoku] XAI force field/vector visualization " + (xaiForceVisualizationVisible ? "shown." : "hidden."));
+    }
+
+    private void ToggleXaiForceMonitor()
+    {
+        if (inputMode < 5 || inputMode > 8)
+            return;
+
+        xaiForceMonitorVisible = !xaiForceMonitorVisible;
+        UpdateForceTestOutputUi();
+        Debug.Log("[Gomoku] Mode " + inputMode + " device output force monitor " +
+                  (xaiForceMonitorVisible ? "shown." : "hidden."));
     }
 
     private void ToggleHapticOnlyXaiMoveMarkers()
@@ -2008,6 +2528,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             RefreshXaiMoveMarkers();
         else
             ClearXaiMoveMarkers();
+
+        SetHapticOnlyXaiLegendVisible(xaiMoveMarkersVisibleInHapticOnly && xaiConflictActive);
 
         Debug.Log("[Gomoku] Haptic-only XAI recommendation/intent markers " + (xaiMoveMarkersVisibleInHapticOnly ? "shown." : "hidden."));
     }
@@ -2033,9 +2555,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             Destroy(xaiAiMarker);
         if (xaiUserIntentMarker != null)
             Destroy(xaiUserIntentMarker);
+        if (forceTestTargetMarker != null)
+            Destroy(forceTestTargetMarker);
 
         xaiAiMarker = null;
         xaiUserIntentMarker = null;
+        forceTestTargetMarker = null;
     }
 
     private void EnsureAssistTarget()
@@ -2072,6 +2597,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         assistSuggestionRequesting = false;
 
+        if (IsForceTestMode())
+            return;
+
         if ((inputMode != 2 && inputMode != 3 && !IsSharedXaiMode()) || unityBoard == null || unityBoard.gameStatus != "Playing")
             return;
 
@@ -2096,6 +2624,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void OnApiError(string error)
     {
+        if (IsForceTestMode())
+            return;
+
         LogExperimentEvent("api_error", "{\"message\":\"" + EscapeLogString(error) + "\"}");
         ClearAssistMove();
         waitingForOpponentAi = false;
@@ -2103,6 +2634,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void OnHumanMoveUpdated(GomokuApiClient.BoardResponse res)
     {
+        if (IsForceTestMode())
+            return;
+
         if (res != null && res.game_over)
             LogExperimentEvent("game_over", "{\"winner\":" + res.winner + ",\"source\":\"human_move\"}");
 
@@ -2115,6 +2649,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void OnOpponentAiMoveUpdated(GomokuApiClient.BoardResponse res)
     {
+        if (IsForceTestMode())
+            return;
+
         if (!waitingForOpponentAi)
             return;
 
@@ -2232,6 +2769,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsSharedXaiMode() || unityBoard == null || stylusTip == null)
             return;
 
+        if (IsForceTestMode())
+        {
+            if (xaiConflictActive)
+                UpdateSharedXaiGuiding();
+            return;
+        }
+
         if (unityBoard.gameStatus != "Playing" || waitingForOpponentAi || !unityBoard.IsHumanTurn)
         {
             ClearSharedXaiState(false, true);
@@ -2257,7 +2801,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         xaiConflictActive = true;
-        xaiConflictStartedAt = Time.time;
+        xaiConflictStartedAt = Time.unscaledTime;
+        xaiTimeoutWarningShown = false;
+        xaiTimeoutCountdownVisible = false;
+        xaiTimeoutMessageHideAt = -1f;
+        if (xaiTimeoutPanel != null)
+            xaiTimeoutPanel.SetActive(false);
         xaiForcePeak = 0f;
         xaiCurrentSpringMagnitude = 0f;
         ResetForceTestRuntimeState();
@@ -2273,6 +2822,54 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         UpdateSharedXaiGuiding();
 
         Debug.Log($"[Gomoku] {GetInputModeLabel()} conflict: user intent row={xaiUserIntentCell.y}, col={xaiUserIntentCell.x}; AI row={xaiAiCell.y}, col={xaiAiCell.x}.");
+    }
+
+    private bool UpdateSharedXaiConflictTimeout()
+    {
+        if (!xaiConflictActive || xaiConflictStartedAt <= 0f)
+            return false;
+
+        float timeoutSeconds = Mathf.Max(0f, xaiConflictTimeoutSeconds);
+        if (timeoutSeconds <= 0f)
+            return false;
+
+        float elapsedSeconds = Time.unscaledTime - xaiConflictStartedAt;
+        float remainingSeconds = timeoutSeconds - elapsedSeconds;
+        if (remainingSeconds <= 0f)
+        {
+            HandleSharedXaiConflictTimeout(elapsedSeconds);
+            return true;
+        }
+
+        float warningSeconds = Mathf.Clamp(xaiTimeoutWarningSeconds, 0f, timeoutSeconds);
+        if (warningSeconds > 0f && remainingSeconds <= warningSeconds)
+        {
+            ShowXaiTimeoutCountdown(Mathf.Max(1, Mathf.CeilToInt(remainingSeconds)));
+            if (!xaiTimeoutWarningShown)
+            {
+                xaiTimeoutWarningShown = true;
+                LogExperimentEvent("xai_timeout_warning",
+                    "{\"remaining_seconds\":" + Mathf.CeilToInt(remainingSeconds) +
+                    ",\"timeout_seconds\":" + timeoutSeconds.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
+            }
+        }
+
+        return false;
+    }
+
+    private void HandleSharedXaiConflictTimeout(float elapsedSeconds)
+    {
+        Vector2Int timedOutIntentCell = xaiUserIntentCell;
+        PlaceSharedXaiFinalMove(timedOutIntentCell.y, timedOutIntentCell.x, "timeout_original_intent");
+        LogExperimentEvent("xai_timeout",
+            "{\"stage\":\"conflict\"" +
+            ",\"elapsed_ms\":" + Mathf.RoundToInt(elapsedSeconds * 1000f) +
+            ",\"timeout_limit_ms\":" + Mathf.RoundToInt(Mathf.Max(0f, xaiConflictTimeoutSeconds) * 1000f) +
+            ",\"action\":\"place_original_intent\"" +
+            ",\"row\":" + timedOutIntentCell.y +
+            ",\"col\":" + timedOutIntentCell.x + "}");
+
+        ShowXaiTimeoutMessage("시간 초과로 처음 선택하신 위치에 착수되었습니다");
     }
 
     private void UpdateSharedXaiGuiding()
@@ -2333,8 +2930,23 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private float GetForceTestMaxNewtons()
     {
-        const float geomagicTouchContinuousLimitNewtons = 0.88f;
-        return Mathf.Clamp(forceTestMaxNewtons, 0f, geomagicTouchContinuousLimitNewtons);
+        const float geomagicTouchPeakForceNewtons = 3.3f;
+        float devicePeak = Mathf.Min(geomagicTouchPeakForceNewtons, GetDevicePeakForceNewtons());
+        return Mathf.Clamp(forceTestMaxNewtons, 0f, Mathf.Max(0.01f, devicePeak));
+    }
+
+    private float GetForceTestMinNewtons()
+    {
+        return Mathf.Clamp(forceTestMinNewtons, 0f, GetForceTestMaxNewtons());
+    }
+
+    private float ApplyForceTestPositionScale(float positionScale)
+    {
+        positionScale = Mathf.Clamp01(positionScale);
+        if (positionScale <= 0.00001f)
+            return 0f;
+
+        return Mathf.Lerp(GetForceTestMinNewtons(), GetForceTestMaxNewtons(), positionScale);
     }
 
     private float GetDevicePeakForceNewtons()
@@ -2349,8 +2961,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private float NewtonsToConstantForceMagnitude(float newtons)
     {
         // Haptics Direct's constant-force magnitude is a normalized 0..1 value,
-        // not Newtons. Passing 0.88 directly requests 88% of the 3.3 N peak
-        // capability (about 2.9 N) on a Geomagic Touch.
+        // not Newtons. Convert the configured Newton limit against the
+        // Geomagic Touch 3.3 N peak capability before sending it to the driver.
         return Mathf.Clamp01(Mathf.Max(0f, newtons) / Mathf.Max(0.01f, GetDevicePeakForceNewtons()));
     }
 
@@ -2360,8 +2972,6 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         forceTestCommandWorldNewtons = Vector3.zero;
         forceTestSmoothedWorldDirection = Vector3.zero;
         forceTestAttractiveSettled = false;
-        forceTestOverLimitDuration = 0f;
-        forceTestSafetyTripped = false;
     }
 
     private bool ShouldSuppressForceTestAttractive(Vector3 worldDirection)
@@ -2398,29 +3008,6 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         }
 
         float maxNewtons = GetForceTestMaxNewtons();
-        if (forceTestSafetyTripped)
-        {
-            ClearForceTestOutput();
-            return;
-        }
-
-        float measuredNewtons = Mathf.Max(0f, hapticPlugin.MagForce);
-        float measuredLimit = maxNewtons + Mathf.Max(0f, forceTestOverLimitToleranceNewtons);
-        if (measuredNewtons > measuredLimit)
-        {
-            forceTestOverLimitDuration += Time.deltaTime;
-            if (forceTestOverLimitDuration >= Mathf.Max(0.02f, forceTestOverLimitGraceSeconds))
-            {
-                forceTestSafetyTripped = true;
-                Debug.LogError($"[Gomoku] Mode 10 safety stop: measured force {measuredNewtons:0.00} N exceeded the {maxNewtons:0.00} N continuous limit. Select A/R again to reset.");
-                ClearForceTestOutput();
-                return;
-            }
-        }
-        else
-        {
-            forceTestOverLimitDuration = Mathf.Max(0f, forceTestOverLimitDuration - Time.deltaTime);
-        }
 
         Vector3 worldDirection = forceState.anchorWorld - GetHapticTipWorldPosition();
         if (ShouldSuppressForceTestAttractive(worldDirection))
@@ -2437,6 +3024,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             forceTestCurrentNewtons,
             targetNewtons,
             maxNewtons / rampSeconds * Time.deltaTime);
+
+        float minimumNewtons = GetForceTestMinNewtons();
+        if (targetNewtons >= minimumNewtons && forceTestCurrentNewtons > 0f)
+            forceTestCurrentNewtons = Mathf.Max(minimumNewtons, forceTestCurrentNewtons);
 
         if (forceTestCurrentNewtons <= 0.0001f || worldDirection.sqrMagnitude <= 0.00000001f)
         {
@@ -2508,8 +3099,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         float confidenceForceMultiplier = GetXaiConfidenceForceMultiplier();
         float blockForceLimit = IsForceTestMode() ? GetForceTestMaxNewtons() : Mathf.Max(0f, xaiBlockMaxForce);
-        // Mode 10 always uses a static 0.88 N ceiling. Only position changes
-        // the requested magnitude; AI confidence is intentionally ignored.
+        // Mode 10 always uses its configured static Newton ceiling. Only position
+        // changes the requested magnitude; AI confidence is intentionally ignored.
         float dynamicBlockMaxForce = IsForceTestMode()
             ? blockForceLimit
             : blockForceLimit * confidenceForceMultiplier;
@@ -2527,7 +3118,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             Vector3 anchorWorld = stylusWorld + direction * Mathf.Max(0f, xaiBlockAnchorLeadCells) * cellWorldSize;
 
             forceState.anchorWorld = anchorWorld;
-            forceState.magnitude = dynamicBlockMaxForce * proximity01;
+            forceState.magnitude = IsForceTestMode()
+                ? ApplyForceTestPositionScale(proximity01)
+                : dynamicBlockMaxForce * proximity01;
             forceState.referenceMagnitude = Mathf.Max(0.0001f, blockForceLimit);
             forceState.fieldCenterCell = intentCell;
             forceState.fieldRadiusCells = rangeCells;
@@ -2540,7 +3133,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (IsXaiAttractForceMode())
         {
-            float rangeCells = Mathf.Max(0.1f, xaiAttractRangeCells);
+            // In Mode 10, use the same compact distance/ring as Repulsive so
+            // both force tests reach their selected ceiling over 1.8 cells.
+            // Normal Attractive modes retain their original wider range.
+            float rangeCells = Mathf.Max(0.1f, IsForceTestMode() ? xaiBlockRangeCells : xaiAttractRangeCells);
             float distance = WorldDistanceToCellDistance(Vector3.Distance(stylusWorld, aiWorld), cellWorldSize);
             float attractForceLimit = IsForceTestMode() ? GetForceTestMaxNewtons() : Mathf.Max(0f, xaiAttractMaxForce);
             float dynamicAttractMaxForce = IsForceTestMode()
@@ -2549,9 +3145,11 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
             forceState.anchorWorld = aiWorld;
             float positionScale = IsForceTestMode()
-                ? CalculateForceTestAttractScale(distance)
+                ? CalculateForceTestAttractScale(distance, rangeCells)
                 : CalculateAttractSpringScale(distance);
-            forceState.magnitude = dynamicAttractMaxForce * positionScale;
+            forceState.magnitude = IsForceTestMode()
+                ? ApplyForceTestPositionScale(positionScale)
+                : dynamicAttractMaxForce * positionScale;
             forceState.referenceMagnitude = Mathf.Max(0.0001f, attractForceLimit);
             forceState.fieldCenterCell = aiCell;
             forceState.fieldRadiusCells = rangeCells;
@@ -2658,7 +3256,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         return Mathf.Lerp(minScale, 1f, attractiveScale);
     }
 
-    private float CalculateForceTestAttractScale(float distanceCells)
+    private float CalculateForceTestAttractScale(float distanceCells, float rangeCells)
     {
         float stopCells = Mathf.Max(xaiAttractStopCells, forceTestAttractiveDeadZoneCells);
         if (distanceCells <= stopCells)
@@ -2667,7 +3265,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         // Unlike the normal spring setting, Mode 10 applies a force in Newtons.
         // Scale over the full configured attraction range so the command grows
         // continuously with distance instead of saturating almost immediately.
-        float rangeCells = Mathf.Max(stopCells + 0.01f, xaiAttractRangeCells);
+        rangeCells = Mathf.Max(stopCells + 0.01f, rangeCells);
         float distance01 = Mathf.Clamp01((distanceCells - stopCells) / (rangeCells - stopCells));
         return Smooth01(distance01);
     }
@@ -2747,7 +3345,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         xaiUserIntentCell = currentCell;
         xaiIntentReady = true;
-        xaiConflictStartedAt = Time.time;
+        xaiConflictStartedAt = Time.unscaledTime;
         xaiForcePeak = 0f;
         xaiUserIntentEvaluation = null;
 
@@ -2882,6 +3480,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!ShouldShowExplicitXaiFeedback())
         {
             SetXaiInfoUiVisible(false);
+            SetHapticOnlyXaiLegendVisible(true);
 
             return;
         }
@@ -2947,31 +3546,22 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         vectorRect.anchorMax = new Vector2(0.5f, 0.5f);
         vectorRect.pivot = new Vector2(0.5f, 0.5f);
         vectorRect.anchoredPosition = (start + end) * 0.5f;
-        vectorRect.sizeDelta = new Vector2(length, Mathf.Max(2f, xaiForceVectorThickness));
+        float shaftThickness = Mathf.Max(8f, xaiForceVectorThickness);
+        float arrowHeadHeight = Mathf.Max(30f, shaftThickness * 2.8f);
+        vectorRect.sizeDelta = new Vector2(length, arrowHeadHeight);
         vectorRect.localRotation = Quaternion.Euler(0f, 0f, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
 
         Color vectorColor = forceState.vectorColor;
         vectorColor.a = Mathf.Lerp(forceState.vectorColor.a * 0.35f, forceState.vectorColor.a, strength01);
 
-        Image vectorImage = xaiForceVectorMarker.GetComponent<Image>();
-        vectorImage.color = vectorColor;
-        vectorImage.raycastTarget = false;
-
-        Transform head = xaiForceVectorMarker.transform.Find("Head");
-        if (head != null)
+        ArrowGraphic arrowGraphic = xaiForceVectorMarker.GetComponent<ArrowGraphic>();
+        if (arrowGraphic != null)
         {
-            RectTransform headRect = head.GetComponent<RectTransform>();
-            float headSize = Mathf.Max(10f, xaiForceVectorThickness * 2.2f);
-            headRect.anchorMin = new Vector2(1f, 0.5f);
-            headRect.anchorMax = new Vector2(1f, 0.5f);
-            headRect.pivot = new Vector2(0.5f, 0.5f);
-            headRect.anchoredPosition = Vector2.zero;
-            headRect.sizeDelta = new Vector2(headSize, headSize);
-            headRect.localRotation = Quaternion.Euler(0f, 0f, 45f);
-
-            Image headImage = head.GetComponent<Image>();
-            headImage.color = vectorColor;
-            headImage.raycastTarget = false;
+            arrowGraphic.shaftThickness = shaftThickness;
+            arrowGraphic.headLength = Mathf.Min(length * 0.45f, Mathf.Max(34f, arrowHeadHeight * 1.08f));
+            arrowGraphic.color = vectorColor;
+            arrowGraphic.raycastTarget = false;
+            arrowGraphic.SetVerticesDirty();
         }
 
         xaiForceVectorMarker.transform.SetAsLastSibling();
@@ -2992,11 +3582,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (xaiForceVectorMarker != null || unityBoard == null || unityBoard.stonesParent == null)
             return;
 
-        xaiForceVectorMarker = new GameObject("SharedXAI_ForceVector", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        xaiForceVectorMarker = new GameObject("SharedXAI_ForceVector", typeof(RectTransform), typeof(CanvasRenderer), typeof(ArrowGraphic));
         xaiForceVectorMarker.transform.SetParent(unityBoard.stonesParent, false);
-
-        GameObject head = new GameObject("Head", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
-        head.transform.SetParent(xaiForceVectorMarker.transform, false);
     }
 
     private void ClearXaiForceVisualization()
@@ -3034,6 +3621,40 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         graphic.color = color;
         SetXaiMarkerLabel(marker, labelText);
         marker.SetActive(true);
+    }
+
+    private void CreateOrUpdateForceTestTargetMarker()
+    {
+        if (unityBoard == null || unityBoard.stonesParent == null || !IsValidXaiCell(forceTestTargetCell))
+            return;
+
+        if (forceTestTargetMarker == null)
+        {
+            forceTestTargetMarker = new GameObject(
+                "ForceTest_PlacementTarget",
+                typeof(RectTransform),
+                typeof(CanvasRenderer),
+                typeof(DashedCircleGraphic));
+            forceTestTargetMarker.transform.SetParent(unityBoard.stonesParent, false);
+        }
+
+        RectTransform rect = forceTestTargetMarker.GetComponent<RectTransform>();
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(0.5f, 0.5f);
+        float markerSize = Mathf.Max(92f, xaiAiMarkerSize * 1.25f);
+        rect.sizeDelta = new Vector2(markerSize, markerSize);
+        rect.anchoredPosition = unityBoard.CellToAnchoredPosition(forceTestTargetCell.y, forceTestTargetCell.x);
+
+        DashedCircleGraphic graphic = forceTestTargetMarker.GetComponent<DashedCircleGraphic>();
+        graphic.raycastTarget = false;
+        graphic.color = new Color(1f, 0.48f, 0.05f, 1f);
+        graphic.dashCount = 14;
+        graphic.thickness = 5f;
+        graphic.dashFill = 0.58f;
+        SetXaiMarkerLabel(forceTestTargetMarker, "목표 위치");
+        forceTestTargetMarker.transform.SetAsLastSibling();
+        forceTestTargetMarker.SetActive(true);
     }
 
     private void SetXaiMarkerLabel(GameObject marker, string labelText)
@@ -3102,7 +3723,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private string BuildAiMarkerDisplayText()
     {
-        return BuildAiMarkerText();
+        return IsHapticOnlyXaiMode() ? string.Empty : BuildAiMarkerText();
     }
 
     private string BuildUserIntentMarkerDisplayText()
@@ -3193,6 +3814,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         {
             xaiPanelText.supportRichText = true;
             xaiPanelText.fontStyle = FontStyle.Bold;
+            xaiPanelText.fontSize = 22;
             if (xaiPanel == null)
             {
                 Transform parent = xaiPanelText.transform.parent;
@@ -3229,7 +3851,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         xaiPanelText = textObject.GetComponent<Text>();
         xaiPanelText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        xaiPanelText.fontSize = 20;
+        xaiPanelText.fontSize = 22;
         xaiPanelText.fontStyle = FontStyle.Bold;
         xaiPanelText.lineSpacing = 1.08f;
         xaiPanelText.alignment = TextAnchor.UpperLeft;
@@ -3247,7 +3869,87 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         EnsureXaiWinRatePanel();
         EnsureXaiLegendPanel();
         EnsureXaiPanel();
+        EnsureXaiTimeoutPanel();
         PositionXaiInfoUi();
+    }
+
+    private void EnsureXaiTimeoutPanel()
+    {
+        if (xaiTimeoutPanel != null)
+        {
+            if (xaiTimeoutText == null)
+                xaiTimeoutText = xaiTimeoutPanel.GetComponentInChildren<Text>(true);
+
+            PositionXaiTimeoutPanel();
+            return;
+        }
+
+        Canvas canvas = GetMainCanvas();
+        if (canvas == null)
+            return;
+
+        xaiTimeoutPanel = new GameObject("SharedXAITimeoutPanel", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
+        xaiTimeoutPanel.transform.SetParent(canvas.transform, false);
+
+        Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
+        panelImage.color = new Color(0.72f, 0.20f, 0.06f, 0.96f);
+        panelImage.raycastTarget = false;
+
+        xaiTimeoutText = CreateXaiPanelText(xaiTimeoutPanel.transform, "Text", 30, FontStyle.Bold, TextAnchor.MiddleCenter);
+        xaiTimeoutText.supportRichText = true;
+        xaiTimeoutText.verticalOverflow = VerticalWrapMode.Overflow;
+        PositionXaiTimeoutPanel();
+        xaiTimeoutPanel.SetActive(false);
+    }
+
+    private void ShowXaiTimeoutCountdown(int remainingSeconds)
+    {
+        EnsureXaiTimeoutPanel();
+        if (xaiTimeoutPanel == null || xaiTimeoutText == null)
+            return;
+
+        xaiTimeoutCountdownVisible = true;
+        xaiTimeoutMessageHideAt = -1f;
+        Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
+        if (panelImage != null)
+            panelImage.color = new Color(0.72f, 0.20f, 0.06f, 0.96f);
+        xaiTimeoutText.text = $"남은 시간  {remainingSeconds}초";
+        PositionXaiTimeoutPanel();
+        xaiTimeoutPanel.SetActive(true);
+    }
+
+    private void ShowXaiTimeoutMessage(string message)
+    {
+        EnsureXaiTimeoutPanel();
+        if (xaiTimeoutPanel == null || xaiTimeoutText == null)
+            return;
+
+        xaiTimeoutCountdownVisible = false;
+        xaiTimeoutMessageHideAt = Time.unscaledTime + 3.5f;
+        Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
+        if (panelImage != null)
+            panelImage.color = new Color(0.08f, 0.13f, 0.20f, 0.97f);
+        xaiTimeoutText.text = message;
+        PositionXaiTimeoutPanel();
+        xaiTimeoutPanel.SetActive(true);
+    }
+
+    private void UpdateXaiTimeoutNotification()
+    {
+        if (xaiTimeoutMessageHideAt <= 0f)
+            return;
+
+        if (Time.unscaledTime < xaiTimeoutMessageHideAt)
+        {
+            PositionXaiTimeoutPanel();
+            if (xaiTimeoutPanel != null)
+                xaiTimeoutPanel.SetActive(true);
+            return;
+        }
+
+        xaiTimeoutMessageHideAt = -1f;
+        if (xaiTimeoutPanel != null && !xaiTimeoutCountdownVisible)
+            xaiTimeoutPanel.SetActive(false);
     }
 
     private void EnsureXaiWinRatePanel()
@@ -3279,6 +3981,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         if (xaiLegendPanel != null)
         {
+            if (xaiLegendText == null)
+                xaiLegendText = xaiLegendPanel.GetComponentInChildren<Text>(true);
+
+            UpdateXaiLegendText();
             PositionXaiLegendPanelLeftOfBoard();
             return;
         }
@@ -3294,18 +4000,76 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         panelImage.color = new Color(0.02f, 0.025f, 0.03f, 0.92f);
         panelImage.raycastTarget = false;
 
-        Text legendText = CreateXaiPanelText(xaiLegendPanel.transform, "Text", 18, FontStyle.Bold, TextAnchor.MiddleLeft);
-        legendText.supportRichText = true;
-        legendText.verticalOverflow = VerticalWrapMode.Overflow;
-        legendText.lineSpacing = 0.85f;
-        legendText.rectTransform.offsetMin = new Vector2(16f, 4f);
-        legendText.rectTransform.offsetMax = new Vector2(-16f, -4f);
-        legendText.text =
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>사용자 추천 수</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>AI 추천 수 위치 + AI 신뢰도</b>";
+        xaiLegendText = CreateXaiPanelText(xaiLegendPanel.transform, "Text", 18, FontStyle.Bold, TextAnchor.MiddleLeft);
+        xaiLegendText.supportRichText = true;
+        xaiLegendText.verticalOverflow = VerticalWrapMode.Overflow;
+        xaiLegendText.lineSpacing = 0.85f;
+        xaiLegendText.rectTransform.offsetMin = new Vector2(16f, 4f);
+        xaiLegendText.rectTransform.offsetMax = new Vector2(-16f, -4f);
+        UpdateXaiLegendText();
 
         PositionXaiLegendPanelLeftOfBoard();
         xaiLegendPanel.SetActive(false);
+    }
+
+    private void UpdateXaiLegendText()
+    {
+        if (xaiLegendText == null)
+            return;
+
+        string legend =
+            "<b>화면 안내</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>내가 선택한 수</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>AI 추천 수 + 신뢰도 (%)</b>";
+
+        if (ShouldShowXaiForceVisualization())
+        {
+            Color fieldColor = GetXaiLegendFieldColor();
+            Color vectorColor = GetXaiLegendVectorColor();
+            legend +=
+                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(fieldColor)}>○</color></size> <b>힘 작용 원 범위 (Force Field)</b>" +
+                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(vectorColor)}>→</color></size> <b>힘 방향·크기 (Force Vector)</b>";
+        }
+
+        xaiLegendText.text = legend;
+    }
+
+    private Color GetXaiLegendFieldColor()
+    {
+        if (IsXaiBlockForceMode())
+            return xaiBlockFieldColor;
+
+        if (IsXaiAttractForceMode())
+            return xaiAttractFieldColor;
+
+        return xaiGuideFieldColor;
+    }
+
+    private Color GetXaiLegendVectorColor()
+    {
+        if (IsXaiBlockForceMode())
+            return xaiBlockVectorColor;
+
+        if (IsXaiAttractForceMode())
+            return xaiAttractVectorColor;
+
+        return xaiGuideVectorColor;
+    }
+
+    private void SetHapticOnlyXaiLegendVisible(bool visible)
+    {
+        if (!IsHapticOnlyXaiMode())
+            visible = false;
+
+        if (visible)
+        {
+            EnsureXaiLegendPanel();
+            UpdateXaiLegendText();
+            PositionXaiLegendPanelLeftOfBoard();
+        }
+
+        if (xaiLegendPanel != null)
+            xaiLegendPanel.SetActive(visible);
     }
 
     private Text CreateXaiPanelText(Transform parent, string name, int fontSize, FontStyle fontStyle, TextAnchor alignment)
@@ -3343,7 +4107,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         GomokuApiClient.SuggestionResponse stats = GetAiRecommendationStats();
         float winRate = GetXaiWinRate(stats, true);
         if (xaiWinRateText != null)
-            xaiWinRateText.text = "<b>현재 나의 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
+            xaiWinRateText.text = "<b>현재 예상 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
 
         PositionXaiInfoUi();
         SetXaiInfoUiVisible(true);
@@ -3360,7 +4124,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (xaiLegendPanel != null)
             xaiLegendPanel.SetActive(visible);
 
-        if (xaiTimeoutPanel != null)
+        bool timeoutMessageActive = xaiTimeoutMessageHideAt > Time.unscaledTime;
+        if (xaiTimeoutPanel != null && !xaiTimeoutCountdownVisible && !timeoutMessageActive)
             xaiTimeoutPanel.SetActive(false);
     }
 
@@ -3369,6 +4134,41 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         PositionXaiWinRatePanelLeftOfBoard();
         PositionXaiPanelLeftOfBoard();
         PositionXaiLegendPanelLeftOfBoard();
+        PositionXaiTimeoutPanel();
+    }
+
+    private void PositionXaiTimeoutPanel()
+    {
+        if (xaiTimeoutPanel == null || unityBoard == null || unityBoard.boardRect == null)
+            return;
+
+        RectTransform rect = xaiTimeoutPanel.GetComponent<RectTransform>();
+        if (rect == null)
+            return;
+
+        RectTransform boardRect = unityBoard.boardRect;
+        rect.anchorMin = new Vector2(0.5f, 0.5f);
+        rect.anchorMax = new Vector2(0.5f, 0.5f);
+        rect.pivot = new Vector2(1f, 1f);
+
+        RectTransform explanationRect = xaiPanel != null ? xaiPanel.GetComponent<RectTransform>() : null;
+        float panelWidth = explanationRect != null ? explanationRect.rect.width : GetXaiSidebarWidth();
+        rect.sizeDelta = new Vector2(Mathf.Max(220f, panelWidth), 68f);
+
+        if (explanationRect != null)
+        {
+            // Keep the countdown in the left information column, immediately
+            // below the explanation card, so it never covers the board.
+            rect.anchoredPosition = explanationRect.anchoredPosition +
+                                    new Vector2(0f, -explanationRect.rect.height - 12f);
+        }
+        else
+        {
+            rect.anchoredPosition = boardRect.anchoredPosition +
+                                    new Vector2(-boardRect.rect.width * 0.5f - 24f,
+                                                boardRect.rect.height * 0.5f - 216f);
+        }
+        xaiTimeoutPanel.transform.SetAsLastSibling();
     }
 
     private Canvas GetMainCanvas()
@@ -3451,7 +4251,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(1f, 0.5f);
-        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), 156f);
+        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), 250f);
         rect.anchoredPosition = boardRect.anchoredPosition +
                                 new Vector2(-boardRect.rect.width * 0.5f - 24f, -40f);
     }
@@ -3469,7 +4269,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(1f, 0f);
-        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), 86f);
+        float panelHeight = ShouldShowXaiForceVisualization() ? 190f : 116f;
+        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), panelHeight);
         rect.anchoredPosition = boardRect.anchoredPosition + new Vector2(-boardRect.rect.width * 0.5f - 24f, -boardRect.rect.height * 0.5f);
     }
 
@@ -3501,16 +4302,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             maxWidth = Mathf.Clamp(availableLeft, minWidth, maxWidth);
         }
 
-        float panelWidth = minWidth;
+        // Keep the explanation card aligned with the win-rate card instead of
+        // shrinking it to the natural width of a short explanation.
+        float panelWidth = maxWidth;
         float panelHeight = minHeight;
 
         if (xaiPanelText != null)
         {
             string text = xaiPanelText.text ?? string.Empty;
-            TextGenerationSettings widthSettings = xaiPanelText.GetGenerationSettings(new Vector2(10000f, 10000f));
-            float naturalTextWidth = xaiPanelText.cachedTextGeneratorForLayout.GetPreferredWidth(text, widthSettings) / xaiPanelText.pixelsPerUnit;
-            panelWidth = Mathf.Clamp(Mathf.Ceil(naturalTextWidth + horizontalPadding * 2f), minWidth, maxWidth);
-
             float textWidth = Mathf.Max(10f, panelWidth - horizontalPadding * 2f);
             TextGenerationSettings heightSettings = xaiPanelText.GetGenerationSettings(new Vector2(textWidth, 10000f));
             float preferredTextHeight = xaiPanelText.cachedTextGeneratorForLayout.GetPreferredHeight(text, heightSettings) / xaiPanelText.pixelsPerUnit;
@@ -3568,6 +4367,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         xaiConflictActive = false;
         xaiIntentReady = false;
         xaiTextShown = false;
+        xaiTimeoutWarningShown = false;
+        xaiTimeoutCountdownVisible = false;
         xaiUserIntentCell = new Vector2Int(-1, -1);
         xaiAiRecommendationEvaluation = null;
         xaiAiRecommendationEvaluationRequesting = false;
@@ -3606,7 +4407,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void LogSharedXaiDecision(int finalRow, int finalCol, string outcome)
     {
-        float deliberationMs = xaiConflictStartedAt > 0f ? (Time.time - xaiConflictStartedAt) * 1000f : 0f;
+        float deliberationMs = xaiConflictStartedAt > 0f ? (Time.unscaledTime - xaiConflictStartedAt) * 1000f : 0f;
         GomokuApiClient.SuggestionResponse aiStats = GetAiRecommendationStats();
         float confidence = aiStats != null ? Normalize01(aiStats.top1_prob) : 0f;
         float aiWinRate = GetXaiWinRate(aiStats, true);
@@ -3898,12 +4699,20 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 return keyboard.nKey.wasPressedThisFrame;
             case KeyCode.F:
                 return keyboard.fKey.wasPressedThisFrame;
+            case KeyCode.V:
+                return keyboard.vKey.wasPressedThisFrame;
             case KeyCode.C:
                 return keyboard.cKey.wasPressedThisFrame;
+            case KeyCode.Z:
+                return keyboard.zKey.wasPressedThisFrame;
             case KeyCode.Backspace:
                 return keyboard.backspaceKey.wasPressedThisFrame;
             case KeyCode.F11:
                 return keyboard.f11Key.wasPressedThisFrame;
+            case KeyCode.F5:
+                return keyboard.f5Key.wasPressedThisFrame;
+            case KeyCode.F6:
+                return keyboard.f6Key.wasPressedThisFrame;
             case KeyCode.Alpha0:
                 return keyboard.digit0Key.wasPressedThisFrame || keyboard.numpad0Key.wasPressedThisFrame;
             case KeyCode.Alpha1:
@@ -3932,9 +4741,17 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 #endif
     }
 
+    private string GetCalibrationStorageKey()
+    {
+        return enableTipOffsetCorrection
+            ? calibrationPrefsKey + TipCorrectedBoardCalibrationSuffix
+            : calibrationPrefsKey;
+    }
+
     private bool TryLoadCalibration()
     {
-        if (!PlayerPrefs.HasKey(calibrationPrefsKey + ".valid"))
+        string storageKey = GetCalibrationStorageKey();
+        if (!PlayerPrefs.HasKey(storageKey + ".valid"))
         {
             if (TryLoadLegacyCalibration())
             {
@@ -3947,7 +4764,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         for (int i = 0; i < 4; i++)
         {
-            string prefix = calibrationPrefsKey + "." + i;
+            string prefix = storageKey + "." + i;
             if (!PlayerPrefs.HasKey(prefix + ".x") ||
                 !PlayerPrefs.HasKey(prefix + ".y") ||
                 !PlayerPrefs.HasKey(prefix + ".z"))
@@ -3965,35 +4782,146 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         calibrationIndex = 4;
         loadedSavedCalibration = true;
-        Debug.Log("[Calibration] Loaded saved calibration.");
+        string savedAtUtc = PlayerPrefs.GetString(storageKey + SharedCalibrationSavedAtSuffix, "unknown");
+        Debug.Log("[Calibration] Loaded latest shared Exp1/Exp2 board calibration. saved_at_utc=" + savedAtUtc);
         return true;
     }
 
-    private void SaveCalibration()
+    private void SaveCalibration(bool writeHistory = true)
     {
         if (!IsCalibrated)
             return;
 
+        string storageKey = GetCalibrationStorageKey();
         for (int i = 0; i < 4; i++)
         {
-            string prefix = calibrationPrefsKey + "." + i;
+            string prefix = storageKey + "." + i;
             PlayerPrefs.SetFloat(prefix + ".x", corners[i].x);
             PlayerPrefs.SetFloat(prefix + ".y", corners[i].y);
             PlayerPrefs.SetFloat(prefix + ".z", corners[i].z);
         }
 
-        PlayerPrefs.SetInt(calibrationPrefsKey + ".valid", 1);
+        PlayerPrefs.SetInt(storageKey + ".valid", 1);
+        PlayerPrefs.SetString(storageKey + SharedCalibrationSavedAtSuffix, DateTime.UtcNow.ToString("o"));
         PlayerPrefs.Save();
         loadedSavedCalibration = true;
-        Debug.Log("[Calibration] Saved calibration.");
+        Debug.Log("[Calibration] Saved latest shared Exp1/Exp2 board calibration.");
+
+        if (writeHistory)
+            SaveFullCalibrationProfile(false);
+    }
+
+    private string GetFullCalibrationProfileDirectory()
+    {
+        string logDirectory = string.IsNullOrWhiteSpace(experimentLogDirectory)
+            ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data"
+            : experimentLogDirectory;
+        return Path.Combine(logDirectory, "CalibrationProfiles", string.IsNullOrWhiteSpace(experimentId) ? "Exp1" : experimentId);
+    }
+
+    private string GetPreferredCalibrationProfilePath()
+    {
+        return Path.Combine(GetFullCalibrationProfileDirectory(), "last_good.json");
+    }
+
+    private bool SaveFullCalibrationProfile(bool markPreferred)
+    {
+        if (!IsCalibrated)
+        {
+            if (markPreferred)
+                Debug.LogWarning("[CalibrationProfile] F5 ignored: complete the four-corner board calibration first.");
+            return false;
+        }
+
+        try
+        {
+            string directory = GetFullCalibrationProfileDirectory();
+            Directory.CreateDirectory(directory);
+            FullCalibrationProfile profile = new FullCalibrationProfile
+            {
+                timestampLocal = DateTimeOffset.Now.ToString("o"),
+                experimentId = string.IsNullOrWhiteSpace(experimentId) ? "Exp1" : experimentId,
+                tipOffsetEnabled = hapticPlugin != null && hapticPlugin.TipOffsetCorrectionEnabled,
+                tipOffsetDeviceMm = hapticPlugin != null ? hapticPlugin.TipOffsetDeviceMm : Vector3.zero,
+                boardCorners = (Vector3[])corners.Clone()
+            };
+
+            string json = JsonUtility.ToJson(profile, true);
+            string historyPath = Path.Combine(directory, "calibration_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff") + ".json");
+            File.WriteAllText(historyPath, json);
+            if (markPreferred)
+                File.WriteAllText(GetPreferredCalibrationProfilePath(), json);
+
+            Debug.Log(markPreferred
+                ? "[CalibrationProfile] F5 saved the complete calibration as last_good: " + GetPreferredCalibrationProfilePath()
+                : "[CalibrationProfile] Automatic history saved: " + historyPath);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[CalibrationProfile] Save failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    private bool TryLoadPreferredCalibrationProfile(bool announceMissing)
+    {
+        string path = GetPreferredCalibrationProfilePath();
+        if (!File.Exists(path))
+        {
+            if (announceMissing)
+                Debug.LogWarning("[CalibrationProfile] F6 ignored: no last_good profile exists yet. Save one with F5 first.");
+            return false;
+        }
+
+        try
+        {
+            FullCalibrationProfile profile = JsonUtility.FromJson<FullCalibrationProfile>(File.ReadAllText(path));
+            if (profile == null || profile.boardCorners == null || profile.boardCorners.Length != 4)
+                throw new InvalidDataException("The profile does not contain four board corners.");
+
+            for (int i = 0; i < 4; i++)
+            {
+                Vector3 corner = profile.boardCorners[i];
+                if (!IsFiniteVector(corner))
+                    throw new InvalidDataException("The profile contains a non-finite board corner.");
+
+                corners[i] = corner;
+                hasCorner[i] = true;
+                CreateOrMoveMarker(i);
+            }
+
+            if (hapticPlugin != null)
+                hapticPlugin.SetTipOffsetDeviceMm(profile.tipOffsetDeviceMm, profile.tipOffsetEnabled);
+
+            calibrationIndex = 4;
+            loadedSavedCalibration = true;
+            SaveCalibration(false);
+            UpdateCurrentCellFromPosition(GetHapticTipWorldPosition());
+            Debug.Log("[CalibrationProfile] F6 restored the complete calibration from " + path);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            Debug.LogError("[CalibrationProfile] Load failed: " + ex.Message);
+            return false;
+        }
+    }
+
+    private static bool IsFiniteVector(Vector3 value)
+    {
+        return !(float.IsNaN(value.x) || float.IsInfinity(value.x) ||
+                 float.IsNaN(value.y) || float.IsInfinity(value.y) ||
+                 float.IsNaN(value.z) || float.IsInfinity(value.z));
     }
 
     private bool TryLoadLegacyCalibration()
     {
-        if (!PlayerPrefs.HasKey(calibrationPrefsKey))
+        string storageKey = GetCalibrationStorageKey();
+        if (!PlayerPrefs.HasKey(storageKey))
             return false;
 
-        string value = PlayerPrefs.GetString(calibrationPrefsKey, string.Empty);
+        string value = PlayerPrefs.GetString(storageKey, string.Empty);
         string[] parts = value.Split(',');
         if (parts.Length != 12)
             return false;

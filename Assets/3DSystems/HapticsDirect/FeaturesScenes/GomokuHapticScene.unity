@@ -1263,7 +1263,8 @@ MonoBehaviour:
   xaiAttractModeKey: 54
   xaiHapticBlockModeKey: 55
   xaiHapticAttractModeKey: 56
-  xaiForceVisualizationToggleKey: 102
+  xaiForceVisualizationToggleKey: 118
+  xaiForceMonitorToggleKey: 102
   xaiMoveMarkerToggleKey: 99
   virtualTouchKey: 116
   shadowToggleKey: 115

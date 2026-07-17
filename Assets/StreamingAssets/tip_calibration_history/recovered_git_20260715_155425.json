@@ -1,0 +1,18 @@
+{
+    "success": true,
+    "tipOffsetMm": {
+        "x": 1.4760260581970215,
+        "y": -0.08931583166122437,
+        "z": -32.42042922973633
+    },
+    "pivotMm": {
+        "x": -8.892712593078614,
+        "y": -17.524290084838868,
+        "z": 1.8849737644195557
+    },
+    "rmsMm": 2.2820627689361574,
+    "sampleCount": 287,
+    "coneHalfAngleDegrees": 36.94617462158203,
+    "timestampUtc": "2026-07-15T06:54:25.6249251+00:00",
+    "message": "Recovered from git commit e68a849; candidate used on 2026-07-15 afternoon."
+}

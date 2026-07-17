@@ -1035,8 +1035,8 @@ MonoBehaviour:
   xaiGuideRangeCells: 3
   xaiGuideStopCells: 0.3
   xaiGuideSmoothingSeconds: 0.18
-  xaiConflictTimeoutSeconds: 60
-  xaiTimeoutWarningSeconds: 15
+  xaiConflictTimeoutSeconds: 30
+  xaiTimeoutWarningSeconds: 10
   xaiAiMarkerSize: 74
   xaiUserMarkerSize: 74
   xaiMarkerStatsFontSize: 16

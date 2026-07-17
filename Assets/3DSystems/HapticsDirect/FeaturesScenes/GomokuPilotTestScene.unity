@@ -973,7 +973,8 @@ MonoBehaviour:
   xaiHapticBlockModeKey: 55
   xaiHapticAttractModeKey: 56
   explicitXaiOnlyModeKey: 57
-  xaiForceVisualizationToggleKey: 102
+  xaiForceVisualizationToggleKey: 118
+  xaiForceMonitorToggleKey: 102
   xaiMoveMarkerToggleKey: 99
   virtualTouchKey: 32
   shadowToggleKey: 115
@@ -992,7 +993,7 @@ MonoBehaviour:
   experimentLoggingEnabled: 1
   promptExperimentSessionOnStart: 1
   experimentLogger: {fileID: 0}
-  experimentParticipantId: 001
+  experimentParticipantId: 000
   experimentSessionNo: 1
   experimentOrderPos: 
   experimentRandomSeed: 0
@@ -1010,6 +1011,11 @@ MonoBehaviour:
   startupInputDelay: 1
   touchDebounceSeconds: 0.45
   undoDebounceSeconds: 0.3
+  requireStylusLiftBetweenTouches: 1
+  stylusTouchReleaseDistance: 0.01
+  stylusTouchReleaseHoldSeconds: 0.08
+  stylusTouchAssociationDistance: 0.015
+  stylusTouchAssociationCells: 1.25
   usePressPositionStabilization: 1
   pressSampleWindowSeconds: 0.22
   pressMinimumSamples: 3
@@ -1035,14 +1041,14 @@ MonoBehaviour:
   xaiGuideRangeCells: 3
   xaiGuideStopCells: 0.3
   xaiGuideSmoothingSeconds: 0.18
-  xaiConflictTimeoutSeconds: 60
-  xaiTimeoutWarningSeconds: 15
+  xaiConflictTimeoutSeconds: 30
+  xaiTimeoutWarningSeconds: 10
   xaiAiMarkerSize: 74
   xaiUserMarkerSize: 74
   xaiMarkerStatsFontSize: 16
   xaiAiColor: {r: 0.1, g: 0.5, b: 1, a: 0.75}
   xaiUserIntentColor: {r: 1, g: 0.72, b: 0.16, a: 0.72}
-  xaiBlockMaxForce: 0.065
+  xaiBlockMaxForce: 0.032
   xaiBlockRangeCells: 1.8
   xaiBlockAnchorLeadCells: 1.5
   xaiConfidenceMinForceMultiplier: 0.45
@@ -1055,7 +1061,7 @@ MonoBehaviour:
   xaiAttractStopCells: 0.04
   xaiAttractAnchorLeadCells: 0.85
   xaiAttractStabilityCells: 0.18
-  xaiForceVectorThickness: 7
+  xaiForceVectorThickness: 12
   xaiBlockFieldColor: {r: 1, g: 0.12, b: 0.08, a: 0.18}
   xaiBlockVectorColor: {r: 1, g: 0.08, b: 0.04, a: 0.9}
   xaiAttractFieldColor: {r: 0.1, g: 0.8, b: 1, a: 0.08}

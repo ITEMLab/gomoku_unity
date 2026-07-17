@@ -19,6 +19,15 @@
 
 앱 시작 시 유효한 JSON이 있으면 자동 적용한다. 파일이 없거나 RMS 기준을 넘으면 경고를 출력하고 기존 gimbal 위치 동작으로 fallback한다.
 
+성공한 새 결과를 저장하기 전에 기존 `tip_calibration.json`은 `Assets/StreamingAssets/tip_calibration_history/`에 자동 백업된다. `F8`을 누르면 가장 최근의 유효한 펜촉 calibration 이력을 복원한다. 펜촉 오프셋이 바뀌면 보드 네 모서리는 한 번 다시 지정해야 한다.
+
+## 전체 calibration 프로필
+
+- 보드 네 모서리 calibration을 완료할 때마다 펜촉 오프셋과 네 모서리 좌표가 `Data/CalibrationProfiles/Exp1/`에 자동 이력 저장된다.
+- 현재 상태가 잘 맞을 때 `F5`를 누르면 전체 상태를 `last_good.json`으로 별도 보관한다.
+- 이후 calibration이 어긋나면 `F6`을 눌러 `last_good.json`의 펜촉 오프셋과 보드 네 모서리를 함께 복원한다.
+- PlayerPrefs가 삭제된 경우에도 `last_good.json`이 있으면 시작 시 자동 복원을 시도한다.
+
 ## 잔차 확인
 
 1. 성공한 캘리브레이션이 적용된 상태에서 펜촉을 다시 divot에 고정한다.

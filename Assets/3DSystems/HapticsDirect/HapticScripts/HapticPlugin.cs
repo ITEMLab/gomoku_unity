@@ -283,6 +283,7 @@ public class HapticPlugin : MonoBehaviour
     /// condition to suppress every haptic force source.
     /// </summary>
     public bool ForceOutputEnabled { get; private set; } = true;
+    public bool ContactForceOutputEnabled { get; private set; } = true;
           
 
     public enum BoxType { usableWorkspace, maxWorkspace };
@@ -822,7 +823,7 @@ public class HapticPlugin : MonoBehaviour
                 ActiveMaterials.Clear();
             }
 
-            if (ForceOutputEnabled)
+            if (ForceOutputEnabled && ContactForceOutputEnabled)
                 SendContactpoints();
             else
                 resetContactPointInfo(DeviceIdentifier);
@@ -1308,6 +1309,22 @@ public class HapticPlugin : MonoBehaviour
         setConstantForceValues(DeviceIdentifier, zeroArray, 0.0);
         setGravityForce(DeviceIdentifier, zeroArray);
         setForce(DeviceIdentifier, zeroArray, zeroArray);
+        resetContactPointInfo(DeviceIdentifier);
+    }
+
+    /// <summary>
+    /// Enables or suppresses collision/contact forces without disabling global
+    /// constant force. Used by the isolated Mode 10 force test so CurrentForce
+    /// contains the tested guidance force instead of guidance plus board contact.
+    /// </summary>
+    public void SetContactForceOutputEnabled(bool enabled)
+    {
+        ContactForceOutputEnabled = enabled;
+        if (enabled || DeviceHHD < 0)
+            return;
+
+        ContactPointsInfo.Clear();
+        ActiveMaterials.Clear();
         resetContactPointInfo(DeviceIdentifier);
     }
 

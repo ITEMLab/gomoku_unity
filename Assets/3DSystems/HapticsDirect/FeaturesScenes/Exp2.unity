@@ -1277,7 +1277,7 @@ MonoBehaviour:
   experimentLoggingEnabled: 1
   promptExperimentSessionOnStart: 1
   experimentLogger: {fileID: 0}
-  experimentParticipantId: 001
+  experimentParticipantId: 000
   experimentSessionNo: 1
   experimentId: Exp2
   experimentOrderPos: 
@@ -1310,6 +1310,7 @@ MonoBehaviour:
   remoteMinAnchorSpeedMultiplier: 0.8
   remoteLeadDistance: 0.012
   remoteLeadStopDistance: 0.008
+  remoteSurfacePressDepth: 0.006
   remotePlaceDistance: 0.006
   remoteAnchorArrivalDistance: 0.002
   remoteStableSeconds: 0.65

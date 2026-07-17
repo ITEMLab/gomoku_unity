@@ -43,6 +43,9 @@ public class UnityGomokuBoard : MonoBehaviour
     private int[] localBoard;
     private int localCurrentPlayer = 1;
     private bool localGameOver;
+    private bool forceTestBoardActive;
+
+    public bool IsForceTestBoardActive => forceTestBoardActive;
     private int localLastMove = -1;
     private readonly List<int> localMoveHistory = new List<int>();
 
@@ -214,8 +217,51 @@ public class UnityGomokuBoard : MonoBehaviour
         RenderLocalBoard();
     }
 
+    /// <summary>
+    /// Shows an isolated, empty board for the developer force test. API board
+    /// callbacks are ignored until EndForceTestBoard is called.
+    /// </summary>
+    public void BeginForceTestBoard()
+    {
+        forceTestBoardActive = true;
+        ClearSuggestionMarker();
+        NewLocalGame();
+    }
+
+    /// <summary>
+    /// Places exactly one local human stone without sending an API request or
+    /// advancing to an AI turn.
+    /// </summary>
+    public bool PlaceForceTestStone(int row, int col)
+    {
+        if (!forceTestBoardActive || !IsCellInBounds(row, col))
+            return false;
+
+        EnsureLocalBoard();
+        int index = row * boardSize + col;
+        if (localBoard[index] != 0)
+            return false;
+
+        localBoard[index] = 1;
+        localLastMove = index;
+        localMoveHistory.Clear();
+        localMoveHistory.Add(index);
+        RenderLocalBoard();
+        return true;
+    }
+
+    public void EndForceTestBoard(bool startNormalNewGame)
+    {
+        forceTestBoardActive = false;
+        if (startNormalNewGame)
+            NewGame();
+    }
+
     private void RenderBoard(GomokuApiClient.BoardResponse res)
     {
+        if (forceTestBoardActive)
+            return;
+
         if (res.board == null)
             return;
 
@@ -262,6 +308,9 @@ public class UnityGomokuBoard : MonoBehaviour
 
     private void RenderSuggestion(GomokuApiClient.SuggestionResponse res)
     {
+        if (forceTestBoardActive)
+            return;
+
         if (!showApiSuggestionMarker || aiSuggestionPrefab == null || stonesParent == null)
         {
             ClearSuggestionMarker();

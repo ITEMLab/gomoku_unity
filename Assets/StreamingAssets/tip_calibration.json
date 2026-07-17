@@ -14,5 +14,5 @@
     "sampleCount": 287,
     "coneHalfAngleDegrees": 36.94617462158203,
     "timestampUtc": "2026-07-15T06:54:25.6249251+00:00",
-    "message": "Tip offset calibration solved."
+    "message": "Recovered from git commit e68a849; candidate used on 2026-07-15 afternoon."
 }

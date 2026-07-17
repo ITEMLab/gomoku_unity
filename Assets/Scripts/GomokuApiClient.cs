@@ -532,7 +532,7 @@ public class GomokuApiClient : MonoBehaviour
         int requestRevision = statelessRevision;
         statelessMoveRequesting = true;
 
-        string json = BuildRapfiMoveJson(currentPlayer);
+        string json = BuildRapfiMoveJson(currentPlayer, applyToBoard ? "opponent" : "assistant");
         yield return PostJsonRaw("/api/move", json, (responseText, exchangeRecord) =>
         {
             if (requestRevision != statelessRevision)
@@ -546,7 +546,7 @@ public class GomokuApiClient : MonoBehaviour
             }
 
             response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
-            HydrateRapfiResponseFromRawJson(response, responseText);
+            HydrateRapfiResponseFromRawJson(response, responseText, warnIfXaiTextIsNull: true);
             if (response.move == null)
             {
                 ReportError("[GomokuApiClient] AI response did not include a move.\n" + responseText);
@@ -651,7 +651,9 @@ public class GomokuApiClient : MonoBehaviour
             }
 
             response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
-            HydrateRapfiResponseFromRawJson(response, responseText);
+            // app.py intentionally returns xai_text: null from /api/evaluate_move.
+            // This endpoint evaluates numeric move data; a null text value is not a server error.
+            HydrateRapfiResponseFromRawJson(response, responseText, warnIfXaiTextIsNull: false);
             onSuccess?.Invoke(CreateSuggestionResponse(response, row, col));
         });
     }
@@ -839,7 +841,10 @@ public class GomokuApiClient : MonoBehaviour
         };
     }
 
-    private void HydrateRapfiResponseFromRawJson(RapfiMoveResponse response, string responseText)
+    private void HydrateRapfiResponseFromRawJson(
+        RapfiMoveResponse response,
+        string responseText,
+        bool warnIfXaiTextIsNull)
     {
         if (response == null || string.IsNullOrEmpty(responseText))
             return;
@@ -874,9 +879,11 @@ public class GomokuApiClient : MonoBehaviour
 
         response.xai_text ??= string.Empty;
 
-        if (responseText.IndexOf("\"xai_text\"", StringComparison.Ordinal) >= 0)
+        if (warnIfXaiTextIsNull && responseText.IndexOf("\"xai_text\"", StringComparison.Ordinal) >= 0)
         {
-            Debug.LogWarning("[GomokuApiClient] Server returned xai_text as null. Start the server with: python3 app_v2.py --text True");
+            Debug.LogWarning(
+                "[GomokuApiClient] /api/move returned xai_text as null. " +
+                "Check that the active server generates a non-null xai_text value for move responses.");
         }
     }
 
@@ -1154,7 +1161,7 @@ public class GomokuApiClient : MonoBehaviour
         return converted;
     }
 
-    private string BuildRapfiMoveJson(int currentPlayer)
+    private string BuildRapfiMoveJson(int currentPlayer, string aiRole)
     {
         StringBuilder sb = new StringBuilder();
         sb.Append("{\"board\":");
@@ -1163,6 +1170,9 @@ public class GomokuApiClient : MonoBehaviour
         sb.Append(currentPlayer);
         sb.Append(",\"size\":");
         sb.Append(boardSize);
+        sb.Append(",\"ai_role\":\"");
+        sb.Append(aiRole);
+        sb.Append('"');
         sb.Append(",\"text\":true");
         sb.Append('}');
         return sb.ToString();

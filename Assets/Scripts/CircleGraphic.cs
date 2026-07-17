@@ -56,8 +56,8 @@ public class CircleGraphic : MaskableGraphic
 [RequireComponent(typeof(CanvasRenderer))]
 public class ArrowGraphic : MaskableGraphic
 {
-    public float shaftThickness = 7f;
-    public float headLength = 30f;
+    public float shaftThickness = 12f;
+    public float headLength = 36f;
 
     protected override void OnPopulateMesh(VertexHelper vh)
     {

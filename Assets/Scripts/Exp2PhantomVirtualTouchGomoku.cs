@@ -75,7 +75,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     public bool experimentLoggingEnabled = true;
     public bool promptExperimentSessionOnStart = true;
     public GomokuExperimentLogger experimentLogger;
-    public string experimentParticipantId = "001";
+    public string experimentParticipantId = "000";
     public int experimentSessionNo = 1;
     public string experimentId = "Exp2";
     public string experimentOrderPos = string.Empty;
@@ -96,6 +96,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     public string aiServerUrl = "http://127.0.0.1:5000";
     public float aiStatusCheckInterval = 2f;
     public string calibrationPrefsKey = "PhantomTouchGomokuCalibration";
+    private const string TipCorrectedBoardCalibrationSuffix = ".TipOffsetV1";
+    private const string SharedCalibrationSavedAtSuffix = ".savedAtUtc";
 
     [Header("Input Safety")]
     public bool enableScreenTouchInput = true;
@@ -123,6 +125,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     public float remoteMinAnchorSpeedMultiplier = 0.8f;
     public float remoteLeadDistance = 0.012f;
     public float remoteLeadStopDistance = 0.008f;
+    [Tooltip("Keeps the remote-control spring anchor slightly below the calibrated board surface so the stylus reliably descends along the board normal.")]
+    [Range(0f, 0.015f)] public float remoteSurfacePressDepth = 0.006f;
     public float remotePlaceDistance = 0.006f;
     public float remoteAnchorArrivalDistance = 0.002f;
     public float remoteStableSeconds = 0.65f;
@@ -141,7 +145,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     public int xaiMarkerStatsFontSize = 16;
     public Color xaiAiColor = new Color(0.1f, 0.5f, 1f, 0.75f);
     public Color xaiUserIntentColor = new Color(1f, 0.72f, 0.16f, 0.72f);
-    public float xaiBlockMaxForce = 0.065f;
+    public float xaiBlockMaxForce = 0.032f;
     public float xaiBlockRangeCells = 1.8f;
     public float xaiBlockAnchorLeadCells = 1.5f;
     public float xaiConfidenceMinForceMultiplier = 0.45f;
@@ -202,6 +206,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private float remoteControlStartedAt;
     private float remoteStableTimer;
     private Vector3 remoteAnchorWorld;
+    private Vector3 remoteSpringTargetWorld;
+    private Vector3 remoteBoardNormalWorld = Vector3.forward;
     private GomokuApiClient.SuggestionResponse xaiSuggestion;
     private bool xaiSuggestionReady;
     private bool xaiIntentReady;
@@ -444,6 +450,14 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"timestamp_utc\":\"" + EscapeLogString(result.timestampUtc) + "\"" +
             ",\"message\":\"" + EscapeLogString(result.message) + "\"}";
 
+        if (result.success)
+        {
+            // Board targets and attractive force must share the corrected tip
+            // origin. Corners captured before this solve use the legacy origin.
+            ResetCalibration(true);
+            Debug.LogWarning("[Calibration] Tip offset changed. Recalibrate the four board corners using the corrected stylus tip.");
+        }
+
         FlushPendingTipCalibrationEvent();
     }
 
@@ -493,9 +507,15 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void BeginExperimentSession(string participantId, int sessionNo)
     {
-        experimentParticipantId = string.IsNullOrWhiteSpace(participantId) ? "001" : participantId.Trim();
-        experimentSessionNo = Mathf.Max(1, sessionNo);
+        experimentParticipantId = string.IsNullOrWhiteSpace(participantId) ? "000" : participantId.Trim();
         experimentId = "Exp2";
+
+        string logDirectory = string.IsNullOrWhiteSpace(experimentLogDirectory)
+            ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data"
+            : experimentLogDirectory;
+        experimentSessionNo = GomokuExperimentLogger.IsAutomaticTestParticipant(experimentParticipantId)
+            ? GomokuExperimentLogger.FindNextSessionNumber(logDirectory, experimentId, experimentParticipantId)
+            : Mathf.Max(1, sessionNo);
 
         if (unityBoard != null && unityBoard.api != null)
             unityBoard.api.SetExperimentSession(experimentParticipantId, experimentSessionNo);
@@ -954,7 +974,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
     public void ResetCalibration()
     {
-        ResetCalibration(true);
+        // Keep the last complete shared Exp1/Exp2 calibration available until
+        // all four replacement corners have been captured and saved.
+        ResetCalibration(false);
     }
 
     public void ResetCalibration(bool clearSavedCalibration)
@@ -968,11 +990,13 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (clearSavedCalibration)
         {
-            PlayerPrefs.DeleteKey(calibrationPrefsKey);
-            PlayerPrefs.DeleteKey(calibrationPrefsKey + ".valid");
+            string storageKey = GetCalibrationStorageKey();
+            PlayerPrefs.DeleteKey(storageKey);
+            PlayerPrefs.DeleteKey(storageKey + ".valid");
+            PlayerPrefs.DeleteKey(storageKey + SharedCalibrationSavedAtSuffix);
             for (int i = 0; i < 4; i++)
             {
-                string prefix = calibrationPrefsKey + "." + i;
+                string prefix = storageKey + "." + i;
                 PlayerPrefs.DeleteKey(prefix + ".x");
                 PlayerPrefs.DeleteKey(prefix + ".y");
                 PlayerPrefs.DeleteKey(prefix + ".z");
@@ -1194,6 +1218,21 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         return filteredCount >= Mathf.Max(1, pressMinimumSamples) ? filteredSum / filteredCount : mean;
     }
 
+    private Vector3 GetBoardCalibrationCapturePosition()
+    {
+        Vector3 stabilizedLegacyPosition = GetStabilizedPressPosition();
+        if (!enableTipOffsetCorrection || hapticPlugin == null ||
+            !hapticPlugin.TipOffsetCorrectionEnabled || stylusTip == null)
+        {
+            return stabilizedLegacyPosition;
+        }
+
+        // Preserve the existing stabilized/button input path, but translate the
+        // calibration sample from its legacy transform origin to the FK tip.
+        Vector3 currentTipCorrectionWorld = GetHapticTipWorldPosition() - stylusTip.position;
+        return stabilizedLegacyPosition + currentTipCorrectionWorld;
+    }
+
     private void UpdateCurrentCellFromPosition(Vector3 position)
     {
         currentUV = StylusPositionToBoardUV(position);
@@ -1205,7 +1244,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private void CaptureNextCalibrationCorner()
     {
         int index = Mathf.Clamp(calibrationIndex, 0, 3);
-        corners[index] = GetStabilizedPressPosition();
+        corners[index] = GetBoardCalibrationCapturePosition();
         hasCorner[index] = true;
 
         CreateOrMoveMarker(index);
@@ -1287,7 +1326,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "Game: " + game + "\n" +
             "Mode: " + mode + "\n" +
             "Assist: " + assist + "\n" +
-            "Calibration saved: " + (loadedSavedCalibration ? "LOADED" : PlayerPrefs.HasKey(calibrationPrefsKey + ".valid") ? "YES" : "--") + "\n" +
+            "Calibration saved: " + (loadedSavedCalibration ? "LOADED" : PlayerPrefs.HasKey(GetCalibrationStorageKey() + ".valid") ? "YES" : "--") + "\n" +
             "Calibration 1 bottom-left: " + (hasCorner[0] ? "OK" : "--") + "\n" +
             "Calibration 2 bottom-right: " + (hasCorner[1] ? "OK" : "--") + "\n" +
             "Calibration 3 top-right: " + (hasCorner[2] ? "OK" : "--") + "\n" +
@@ -2374,6 +2413,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         {
             xaiPanelText.supportRichText = true;
             xaiPanelText.fontStyle = FontStyle.Bold;
+            xaiPanelText.fontSize = 22;
             if (xaiPanel == null)
             {
                 Transform parent = xaiPanelText.transform.parent;
@@ -2410,7 +2450,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         xaiPanelText = textObject.GetComponent<Text>();
         xaiPanelText.font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-        xaiPanelText.fontSize = 20;
+        xaiPanelText.fontSize = 22;
         xaiPanelText.fontStyle = FontStyle.Bold;
         xaiPanelText.lineSpacing = 1.08f;
         xaiPanelText.alignment = TextAnchor.UpperLeft;
@@ -2460,6 +2500,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         if (xaiLegendPanel != null)
         {
+            UpdateXaiLegendText();
             PositionXaiLegendPanelLeftOfBoard();
             return;
         }
@@ -2481,12 +2522,25 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         legendText.lineSpacing = 0.85f;
         legendText.rectTransform.offsetMin = new Vector2(16f, 4f);
         legendText.rectTransform.offsetMax = new Vector2(-16f, -4f);
-        legendText.text =
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>사용자 추천 수</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>AI 추천 수 위치 + AI 신뢰도</b>";
+        UpdateXaiLegendText();
 
         PositionXaiLegendPanelLeftOfBoard();
         xaiLegendPanel.SetActive(false);
+    }
+
+    private void UpdateXaiLegendText()
+    {
+        if (xaiLegendPanel == null)
+            return;
+
+        Text legendText = xaiLegendPanel.GetComponentInChildren<Text>(true);
+        if (legendText == null)
+            return;
+
+        legendText.text =
+            "<b>화면 안내</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>내가 선택한 수</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>AI 추천 수 + 신뢰도 (%)</b>";
     }
 
     private Text CreateXaiPanelText(Transform parent, string name, int fontSize, FontStyle fontStyle, TextAnchor alignment)
@@ -2524,7 +2578,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         GomokuApiClient.SuggestionResponse stats = GetAiRecommendationStats();
         float winRate = GetXaiWinRate(stats, true);
         if (xaiWinRateText != null)
-            xaiWinRateText.text = "<b>현재 나의 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
+            xaiWinRateText.text = "<b>현재 예상 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
 
         PositionXaiInfoUi();
         SetXaiInfoUiVisible(true);
@@ -2619,7 +2673,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         rect.anchorMin = new Vector2(0.5f, 0.5f);
         rect.anchorMax = new Vector2(0.5f, 0.5f);
         rect.pivot = new Vector2(1f, 0f);
-        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), 86f);
+        rect.sizeDelta = new Vector2(GetXaiSidebarWidth(), 116f);
         rect.anchoredPosition = boardRect.anchoredPosition + new Vector2(-boardRect.rect.width * 0.5f - 24f, -boardRect.rect.height * 0.5f);
     }
 
@@ -2660,16 +2714,14 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             maxWidth = Mathf.Clamp(availableLeft, minWidth, maxWidth);
         }
 
-        float panelWidth = minWidth;
+        // Keep the explanation card aligned with the win-rate card instead of
+        // shrinking it to the natural width of a short explanation.
+        float panelWidth = maxWidth;
         float panelHeight = minHeight;
 
         if (xaiPanelText != null)
         {
             string text = xaiPanelText.text ?? string.Empty;
-            TextGenerationSettings widthSettings = xaiPanelText.GetGenerationSettings(new Vector2(10000f, 10000f));
-            float naturalTextWidth = xaiPanelText.cachedTextGeneratorForLayout.GetPreferredWidth(text, widthSettings) / xaiPanelText.pixelsPerUnit;
-            panelWidth = Mathf.Clamp(Mathf.Ceil(naturalTextWidth + horizontalPadding * 2f), minWidth, maxWidth);
-
             float textWidth = Mathf.Max(10f, panelWidth - horizontalPadding * 2f);
             TextGenerationSettings heightSettings = xaiPanelText.GetGenerationSettings(new Vector2(textWidth, 10000f));
             float preferredTextHeight = xaiPanelText.cachedTextGeneratorForLayout.GetPreferredHeight(text, heightSettings) / xaiPanelText.pixelsPerUnit;
@@ -2863,8 +2915,10 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         remoteControlStartedAt = Time.time;
         remoteStableTimer = 0f;
         remoteAnchorWorld = stylusTip != null ? GetHapticTipWorldPosition() : assistTargetWorld;
+        remoteBoardNormalWorld = GetBoardNormalFacingStylus(assistTargetCell, assistTargetWorld);
+        remoteSpringTargetWorld = assistTargetWorld - remoteBoardNormalWorld * Mathf.Max(0f, remoteSurfacePressDepth);
         EnableAssistSpring(remoteAnchorWorld, remoteSpringMagnitude);
-        Debug.Log("[Gomoku][Exp2] Mode 1 Remote Control started after conflict. Leave the stylus free while it moves to the AI recommendation.");
+        Debug.Log($"[Gomoku][Exp2] Mode 1 Remote Control started after conflict. Surface={assistTargetWorld}, spring target={remoteSpringTargetWorld}, press depth={remoteSurfacePressDepth * 1000f:0.0} mm. Leave the stylus free while it moves to the AI recommendation.");
     }
 
     private void UpdateRemoteControlMode()
@@ -2880,9 +2934,13 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         UpdateRemoteSpringAnchor();
 
-        float stylusDistance = Vector3.Distance(GetHapticTipWorldPosition(), assistTargetWorld);
-        float anchorDistance = Vector3.Distance(remoteAnchorWorld, assistTargetWorld);
-        bool targetReached = anchorDistance <= remoteAnchorArrivalDistance && stylusDistance <= remotePlaceDistance;
+        Vector3 stylusOffsetFromSurface = GetHapticTipWorldPosition() - assistTargetWorld;
+        float signedNormalDistance = Vector3.Dot(stylusOffsetFromSurface, remoteBoardNormalWorld);
+        Vector3 planarOffset = stylusOffsetFromSurface - remoteBoardNormalWorld * signedNormalDistance;
+        float anchorDistance = Vector3.Distance(remoteAnchorWorld, remoteSpringTargetWorld);
+        bool stylusAtSurface = planarOffset.magnitude <= remotePlaceDistance &&
+                               Mathf.Abs(signedNormalDistance) <= remotePlaceDistance;
+        bool targetReached = anchorDistance <= remoteAnchorArrivalDistance && stylusAtSurface;
 
         if (targetReached)
             remoteStableTimer += Time.deltaTime;
@@ -2892,9 +2950,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (remoteStableTimer >= remoteStableSeconds)
         {
             remoteControlActive = false;
-            remoteAnchorWorld = assistTargetWorld;
+            remoteAnchorWorld = remoteSpringTargetWorld;
             if (assistSpringAnchor != null)
-                assistSpringAnchor.transform.position = assistTargetWorld;
+                assistSpringAnchor.transform.position = remoteSpringTargetWorld;
             Debug.Log($"[Gomoku][Exp2] Mode 1 stylus reached AI row={assistTargetCell.y}, col={assistTargetCell.x}; waiting for the user's final hand touch.");
             return;
         }
@@ -2902,10 +2960,10 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (Time.time - remoteControlStartedAt > remoteMaxMoveSeconds)
         {
             remoteControlActive = false;
-            remoteAnchorWorld = assistTargetWorld;
+            remoteAnchorWorld = remoteSpringTargetWorld;
             if (assistSpringAnchor != null)
-                assistSpringAnchor.transform.position = assistTargetWorld;
-            Debug.LogWarning($"[Gomoku][Exp2] Mode 1 stylus did not settle within {remoteMaxMoveSeconds:F1}s; AI target remains shown and final hand touch is still accepted.");
+                assistSpringAnchor.transform.position = remoteSpringTargetWorld;
+            Debug.LogWarning($"[Gomoku][Exp2] Mode 1 stylus did not settle within {remoteMaxMoveSeconds:F1}s; remaining board-normal distance={Mathf.Abs(signedNormalDistance) * 1000f:0.0} mm. AI target remains shown and final hand touch is still accepted.");
         }
     }
 
@@ -2937,7 +2995,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (assistSpringAnchor == null || hapticPlugin == null)
             return;
 
-        float distanceToTarget = Vector3.Distance(GetHapticTipWorldPosition(), assistTargetWorld);
+        float distanceToTarget = Vector3.Distance(GetHapticTipWorldPosition(), remoteSpringTargetWorld);
         Vector3 pullTarget = GetRemotePullTarget(distanceToTarget);
         float brake = remoteBrakeDistance > 0f ? Mathf.Clamp01(distanceToTarget / remoteBrakeDistance) : 1f;
         if (remoteDirectPull)
@@ -2960,13 +3018,35 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private Vector3 GetRemotePullTarget(float distanceToTarget)
     {
         if (stylusTip == null || remoteLeadDistance <= 0f || distanceToTarget <= remoteLeadStopDistance)
-            return assistTargetWorld;
+            return remoteSpringTargetWorld;
 
-        Vector3 direction = assistTargetWorld - GetHapticTipWorldPosition();
+        Vector3 direction = remoteSpringTargetWorld - GetHapticTipWorldPosition();
         if (direction.sqrMagnitude < 0.000001f)
-            return assistTargetWorld;
+            return remoteSpringTargetWorld;
 
-        return assistTargetWorld + direction.normalized * remoteLeadDistance;
+        return remoteSpringTargetWorld + direction.normalized * remoteLeadDistance;
+    }
+
+    private Vector3 GetBoardNormalFacingStylus(Vector2Int cell, Vector3 surfacePoint)
+    {
+        if (!IsCalibrated || unityBoard == null)
+            return Vector3.forward;
+
+        float scale = Mathf.Max(1f, unityBoard.boardSize - 1f);
+        float u = Mathf.Clamp01(cell.x / scale);
+        float v = Mathf.Clamp01(cell.y / scale);
+        Vector3 tangentU = BilinearDerivativeU(corners[0], corners[1], corners[2], corners[3], v);
+        Vector3 tangentV = BilinearDerivativeV(corners[0], corners[1], corners[2], corners[3], u);
+        Vector3 normal = Vector3.Cross(tangentU, tangentV);
+        if (normal.sqrMagnitude <= 0.00000001f)
+            return Vector3.forward;
+
+        normal.Normalize();
+        Vector3 stylusSide = GetHapticTipWorldPosition() - surfacePoint;
+        if (Vector3.Dot(stylusSide, normal) < 0f)
+            normal = -normal;
+
+        return normal;
     }
 
     private void EnableAssistSpring(Vector3 target, float magnitude)
@@ -2991,6 +3071,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         remoteControlActive = false;
         remoteStableTimer = 0f;
         remoteAnchorWorld = Vector3.zero;
+        remoteSpringTargetWorld = Vector3.zero;
+        remoteBoardNormalWorld = Vector3.forward;
         ClearSharedXaiState(true, false);
 
         if (hapticPlugin != null)
@@ -3082,9 +3164,17 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 #endif
     }
 
+    private string GetCalibrationStorageKey()
+    {
+        return enableTipOffsetCorrection
+            ? calibrationPrefsKey + TipCorrectedBoardCalibrationSuffix
+            : calibrationPrefsKey;
+    }
+
     private bool TryLoadCalibration()
     {
-        if (!PlayerPrefs.HasKey(calibrationPrefsKey + ".valid"))
+        string storageKey = GetCalibrationStorageKey();
+        if (!PlayerPrefs.HasKey(storageKey + ".valid"))
         {
             if (TryLoadLegacyCalibration())
             {
@@ -3097,7 +3187,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         for (int i = 0; i < 4; i++)
         {
-            string prefix = calibrationPrefsKey + "." + i;
+            string prefix = storageKey + "." + i;
             if (!PlayerPrefs.HasKey(prefix + ".x") ||
                 !PlayerPrefs.HasKey(prefix + ".y") ||
                 !PlayerPrefs.HasKey(prefix + ".z"))
@@ -3115,7 +3205,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         calibrationIndex = 4;
         loadedSavedCalibration = true;
-        Debug.Log("[Calibration] Loaded saved calibration.");
+        string savedAtUtc = PlayerPrefs.GetString(storageKey + SharedCalibrationSavedAtSuffix, "unknown");
+        Debug.Log("[Calibration] Loaded latest shared Exp1/Exp2 board calibration. saved_at_utc=" + savedAtUtc);
         return true;
     }
 
@@ -3124,26 +3215,29 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsCalibrated)
             return;
 
+        string storageKey = GetCalibrationStorageKey();
         for (int i = 0; i < 4; i++)
         {
-            string prefix = calibrationPrefsKey + "." + i;
+            string prefix = storageKey + "." + i;
             PlayerPrefs.SetFloat(prefix + ".x", corners[i].x);
             PlayerPrefs.SetFloat(prefix + ".y", corners[i].y);
             PlayerPrefs.SetFloat(prefix + ".z", corners[i].z);
         }
 
-        PlayerPrefs.SetInt(calibrationPrefsKey + ".valid", 1);
+        PlayerPrefs.SetInt(storageKey + ".valid", 1);
+        PlayerPrefs.SetString(storageKey + SharedCalibrationSavedAtSuffix, System.DateTime.UtcNow.ToString("o"));
         PlayerPrefs.Save();
         loadedSavedCalibration = true;
-        Debug.Log("[Calibration] Saved calibration.");
+        Debug.Log("[Calibration] Saved latest shared Exp1/Exp2 board calibration.");
     }
 
     private bool TryLoadLegacyCalibration()
     {
-        if (!PlayerPrefs.HasKey(calibrationPrefsKey))
+        string storageKey = GetCalibrationStorageKey();
+        if (!PlayerPrefs.HasKey(storageKey))
             return false;
 
-        string value = PlayerPrefs.GetString(calibrationPrefsKey, string.Empty);
+        string value = PlayerPrefs.GetString(storageKey, string.Empty);
         string[] parts = value.Split(',');
         if (parts.Length != 12)
             return false;

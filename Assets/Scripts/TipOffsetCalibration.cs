@@ -373,6 +373,18 @@ public sealed class TipOffsetCalibration
             string directory = Path.GetDirectoryName(jsonPath);
             if (!string.IsNullOrWhiteSpace(directory))
                 Directory.CreateDirectory(directory);
+
+            if (File.Exists(jsonPath) && !string.IsNullOrWhiteSpace(directory))
+            {
+                string historyDirectory = Path.Combine(directory, "tip_calibration_history");
+                Directory.CreateDirectory(historyDirectory);
+                string historyPath = Path.Combine(
+                    historyDirectory,
+                    "tip_calibration_" + DateTime.Now.ToString("yyyyMMdd_HHmmss_fff", CultureInfo.InvariantCulture) + ".json");
+                File.Copy(jsonPath, historyPath, false);
+                Debug.Log("[TipCalibration] Previous calibration backed up to " + historyPath);
+            }
+
             File.WriteAllText(jsonPath, JsonUtility.ToJson(result, true));
         }
         catch (Exception ex)
@@ -383,13 +395,14 @@ public sealed class TipOffsetCalibration
 }
 
 /// <summary>
-/// Developer-only F9/F10 runtime controller. Its OnGUI panel is only visible
+/// Developer-only F8/F9/F10 runtime controller. Its OnGUI panel is only visible
 /// while collecting, validating, or briefly reporting a result.
 /// </summary>
 public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
 {
     public KeyCode calibrationKey = KeyCode.F9;
     public KeyCode validationKey = KeyCode.F10;
+    public KeyCode restorePreviousKey = KeyCode.F8;
     public string calibrationFileName = "tip_calibration.json";
 
     public event Action<TipCalibrationResult> CalibrationFinished;
@@ -441,6 +454,9 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
 
         if (WasPressed(validationKey))
             ToggleValidation();
+
+        if (WasPressed(restorePreviousKey))
+            RestorePreviousCalibration();
 
         if (hapticPlugin.DevicePoseSequence == lastPoseSequence)
             return;
@@ -507,6 +523,51 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
         validationTipPositionsMm.Clear();
         transientMessage = validationActive ? "Residual check active" : "Residual check stopped";
         transientMessageUntil = validationActive ? float.PositiveInfinity : Time.unscaledTime + 5f;
+    }
+
+    private void RestorePreviousCalibration()
+    {
+        string directory = Path.GetDirectoryName(CalibrationPath);
+        string historyDirectory = string.IsNullOrWhiteSpace(directory)
+            ? string.Empty
+            : Path.Combine(directory, "tip_calibration_history");
+        if (string.IsNullOrWhiteSpace(historyDirectory) || !Directory.Exists(historyDirectory))
+        {
+            transientMessage = "F8 restore failed: no tip calibration history.";
+            transientMessageUntil = Time.unscaledTime + 6f;
+            Debug.LogWarning("[TipCalibration] " + transientMessage);
+            return;
+        }
+
+        string[] candidates = Directory.GetFiles(historyDirectory, "*.json", SearchOption.TopDirectoryOnly);
+        Array.Sort(candidates, (left, right) => File.GetLastWriteTimeUtc(right).CompareTo(File.GetLastWriteTimeUtc(left)));
+        foreach (string candidate in candidates)
+        {
+            if (!calibration.TryLoad(candidate, out TipCalibrationResult loaded))
+                continue;
+
+            try
+            {
+                File.Copy(candidate, CalibrationPath, true);
+                hapticPlugin.SetTipOffsetDeviceMm(loaded.tipOffsetMm, true);
+                validationActive = false;
+                validationTipPositionsMm.Clear();
+                transientMessage = $"F8 restored: d={loaded.tipOffsetMm} mm, RMS={loaded.rmsMm:F2} mm";
+                transientMessageUntil = Time.unscaledTime + 10f;
+                Debug.Log("[TipCalibration] " + transientMessage + " from " + candidate);
+                CalibrationFinished?.Invoke(loaded);
+                return;
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError("[TipCalibration] F8 restore failed: " + ex.Message);
+                break;
+            }
+        }
+
+        transientMessage = "F8 restore failed: no valid history JSON.";
+        transientMessageUntil = Time.unscaledTime + 6f;
+        Debug.LogWarning("[TipCalibration] " + transientMessage);
     }
 
     private void OnGUI()
@@ -593,6 +654,8 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
             return keyboard.f9Key.wasPressedThisFrame;
         if (key == KeyCode.F10)
             return keyboard.f10Key.wasPressedThisFrame;
+        if (key == KeyCode.F8)
+            return keyboard.f8Key.wasPressedThisFrame;
         return false;
 #else
         return Input.GetKeyDown(key);

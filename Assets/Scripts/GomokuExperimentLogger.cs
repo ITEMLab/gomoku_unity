@@ -226,9 +226,42 @@ public class GomokuExperimentLogger : MonoBehaviour
     {
         string value = SanitizePathSegment(participantId);
         if (string.IsNullOrWhiteSpace(value))
-            value = "001";
+            value = "000";
 
         return value.StartsWith("P", StringComparison.OrdinalIgnoreCase) ? "P" + value.Substring(1) : "P" + value;
+    }
+
+    public static bool IsAutomaticTestParticipant(string participantId)
+    {
+        return string.Equals(BuildParticipantCode(participantId), "P000", StringComparison.OrdinalIgnoreCase);
+    }
+
+    public static int FindNextSessionNumber(string baseDirectory, string experimentId, string participantId)
+    {
+        string participantDirectory = Path.Combine(
+            string.IsNullOrWhiteSpace(baseDirectory) ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data" : baseDirectory,
+            BuildExperimentCode(experimentId),
+            BuildParticipantCode(participantId));
+
+        if (!Directory.Exists(participantDirectory))
+            return 1;
+
+        int maximumSession = 0;
+        try
+        {
+            foreach (string directory in Directory.EnumerateDirectories(participantDirectory, "S*", SearchOption.TopDirectoryOnly))
+            {
+                string name = Path.GetFileName(directory);
+                if (name.Length > 1 && int.TryParse(name.Substring(1), NumberStyles.Integer, Inv, out int sessionNo))
+                    maximumSession = Math.Max(maximumSession, sessionNo);
+            }
+        }
+        catch (Exception ex)
+        {
+            UnityEngine.Debug.LogWarning("[ExperimentLogger] Could not scan automatic test sessions: " + ex.Message);
+        }
+
+        return maximumSession + 1;
     }
 
     public static string BuildSessionCode(int sessionNo)
