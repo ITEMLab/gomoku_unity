@@ -1460,7 +1460,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuGridDrawer
   boardRect: {fileID: 1247089034}
   lineParent: {fileID: 441002115}
-  boardSize: 12
+  boardSize: 13
   lineThickness: 3
   lineColor: {r: 0.1, g: 0.06, b: 0.025, a: 1}
 --- !u!4 &818163553
@@ -2810,7 +2810,7 @@ MonoBehaviour:
   whiteStonePrefab: {fileID: 8019846267180406937, guid: d24de594d4a020a4aa85986c8bfc26bf, type: 3}
   aiSuggestionPrefab: {fileID: 525827001865909582, guid: 5c69aa6cd32431144b8ff02a2db76029, type: 3}
   gridDrawer: {fileID: 818163552}
-  boardSize: 12
+  boardSize: 13
   localAiMove: 0
   resetOnStart: 1
   gameStatus: Playing
@@ -2860,7 +2860,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuApiClient
   serverUrl: http://127.0.0.1:5000
   apiMode: 0
-  boardSize: 12
+  boardSize: 13
   playout: 400
   humanPlayer: 1
   aiPlayer: 2

@@ -403,6 +403,7 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
     public KeyCode calibrationKey = KeyCode.F9;
     public KeyCode validationKey = KeyCode.F10;
     public KeyCode restorePreviousKey = KeyCode.F8;
+    public bool listenForKeyboardShortcuts = true;
     public string calibrationFileName = "tip_calibration.json";
 
     public event Action<TipCalibrationResult> CalibrationFinished;
@@ -417,8 +418,36 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
     private GUIStyle statusStyle;
 
     public TipOffsetCalibration Calibration => calibration;
+    public bool IsCalibrationCollecting => calibration.State == TipCalibrationState.Collecting;
     public bool ValidationActive => validationActive;
     public string CalibrationPath => Path.Combine(Application.streamingAssetsPath, calibrationFileName);
+
+    public void SetKeyboardShortcutInputEnabled(bool enabled)
+    {
+        listenForKeyboardShortcuts = enabled;
+    }
+
+    public void ToggleCalibrationFromExternalInput()
+    {
+        if (hapticPlugin == null)
+        {
+            Debug.LogWarning("[TipCalibration] F9 ignored because HapticPlugin is not configured.");
+            return;
+        }
+
+        ToggleCalibration();
+    }
+
+    public void ToggleValidationFromExternalInput()
+    {
+        if (hapticPlugin == null)
+        {
+            Debug.LogWarning("[TipCalibration] F10 ignored because HapticPlugin is not configured.");
+            return;
+        }
+
+        ToggleValidation();
+    }
 
     public void Configure(HapticPlugin plugin, KeyCode startStopKey, KeyCode residualCheckKey)
     {
@@ -449,14 +478,17 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
         if (hapticPlugin == null)
             return;
 
-        if (WasPressed(calibrationKey))
-            ToggleCalibration();
+        if (listenForKeyboardShortcuts)
+        {
+            if (WasPressed(calibrationKey))
+                ToggleCalibration();
 
-        if (WasPressed(validationKey))
-            ToggleValidation();
+            if (WasPressed(validationKey))
+                ToggleValidation();
 
-        if (WasPressed(restorePreviousKey))
-            RestorePreviousCalibration();
+            if (WasPressed(restorePreviousKey))
+                RestorePreviousCalibration();
+        }
 
         if (hapticPlugin.DevicePoseSequence == lastPoseSequence)
             return;
@@ -594,10 +626,15 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
 
         if (collecting)
         {
+            bool readyToSolve = calibration.SampleProgress >= 1f && calibration.CoverageProgress >= 1f;
             GUILayout.Label("TIP CALIBRATION (개발자 모드)", statusStyle);
             GUILayout.Label($"샘플: {calibration.SampleCount}/{TipOffsetCalibration.MinimumSampleCount} ({calibration.SampleProgress * 100f:F0}%)", statusStyle);
             GUILayout.Label($"자세 범위: {calibration.ConeHalfAngleDegrees:F1}°/{TipOffsetCalibration.RecommendedConeHalfAngleDegrees:F0}° ({calibration.CoverageProgress * 100f:F0}%)", statusStyle);
-            GUILayout.Label("펜촉은 divot에 고정하고 pitch/yaw만 넓게 회전하세요. F9: 풀이", statusStyle);
+            GUILayout.Label(
+                readyToSolve
+                    ? "준비 완료: 펜촉을 고정한 상태로 F9를 눌러 풀이하세요."
+                    : "펜촉 고정 → 천천히 원뿔을 그리듯 pitch/yaw 회전 (축 비틀기만 하는 동작은 제외)",
+                statusStyle);
         }
         else if (validationActive)
         {
@@ -660,5 +697,112 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
 #else
         return Input.GetKeyDown(key);
 #endif
+    }
+}
+
+[Serializable]
+public sealed class BoardPostCalibrationResult
+{
+    public string timestampUtc;
+    public bool applied;
+    public string decision;
+    public Vector3 correctionWorld;
+    public Vector3 correctionDisplayMm;
+    public float correctionMagnitudeMm;
+    public float trainingRmsBeforeMm;
+    public float trainingRmsAfterMm;
+    public float trainingMaxAfterMm;
+    public float centerErrorBeforeMm;
+    public float centerErrorAfterMm;
+    public int correctionPointCount;
+    public Vector3[] expectedWorld;
+    public Vector3[] measuredWorld;
+}
+
+public static class BoardPostCalibrationCorrection
+{
+    public static BoardPostCalibrationResult Evaluate(
+        Vector3[] expectedWorld,
+        Vector3[] measuredWorld,
+        Vector3 centerExpectedBeforeWorld,
+        Vector3 centerMeasuredWorld,
+        Vector3 displayXAxis,
+        Vector3 displayYAxis,
+        Vector3 displayZAxis,
+        float maximumTrainingScatterMm,
+        float maximumCenterErrorMm,
+        float maximumCorrectionMagnitudeMm,
+        float minimumCenterImprovementMm)
+    {
+        BoardPostCalibrationResult result = new BoardPostCalibrationResult
+        {
+            timestampUtc = DateTimeOffset.UtcNow.ToString("o"),
+            expectedWorld = expectedWorld != null ? (Vector3[])expectedWorld.Clone() : Array.Empty<Vector3>(),
+            measuredWorld = measuredWorld != null ? (Vector3[])measuredWorld.Clone() : Array.Empty<Vector3>()
+        };
+
+        if (expectedWorld == null || measuredWorld == null ||
+            expectedWorld.Length == 0 || expectedWorld.Length != measuredWorld.Length)
+        {
+            result.decision = "Invalid correction samples.";
+            return result;
+        }
+
+        result.correctionPointCount = expectedWorld.Length;
+        Vector3 correction = Vector3.zero;
+        double beforeSquared = 0.0;
+        for (int i = 0; i < expectedWorld.Length; i++)
+        {
+            Vector3 residual = measuredWorld[i] - expectedWorld[i];
+            correction += residual;
+            beforeSquared += residual.sqrMagnitude;
+        }
+
+        correction /= expectedWorld.Length;
+        result.correctionWorld = correction;
+        result.correctionMagnitudeMm = correction.magnitude * 1000f;
+        result.trainingRmsBeforeMm = (float)Math.Sqrt(beforeSquared / expectedWorld.Length) * 1000f;
+
+        double afterSquared = 0.0;
+        float maximumAfter = 0f;
+        for (int i = 0; i < expectedWorld.Length; i++)
+        {
+            Vector3 residualAfter = measuredWorld[i] - (expectedWorld[i] + correction);
+            float residualAfterMm = residualAfter.magnitude * 1000f;
+            afterSquared += residualAfter.sqrMagnitude;
+            maximumAfter = Mathf.Max(maximumAfter, residualAfterMm);
+        }
+
+        result.trainingRmsAfterMm = (float)Math.Sqrt(afterSquared / expectedWorld.Length) * 1000f;
+        result.trainingMaxAfterMm = maximumAfter;
+        result.centerErrorBeforeMm = Vector3.Distance(centerMeasuredWorld, centerExpectedBeforeWorld) * 1000f;
+        result.centerErrorAfterMm = Vector3.Distance(centerMeasuredWorld, centerExpectedBeforeWorld + correction) * 1000f;
+
+        Vector3 x = displayXAxis.sqrMagnitude > 0.5f ? displayXAxis.normalized : Vector3.right;
+        Vector3 y = displayYAxis.sqrMagnitude > 0.5f ? displayYAxis.normalized : Vector3.up;
+        Vector3 z = displayZAxis.sqrMagnitude > 0.5f ? displayZAxis.normalized : Vector3.forward;
+        result.correctionDisplayMm = new Vector3(
+            Vector3.Dot(correction, x),
+            Vector3.Dot(correction, y),
+            Vector3.Dot(correction, z)) * 1000f;
+
+        bool stableTraining = result.trainingRmsAfterMm <= Mathf.Max(0f, maximumTrainingScatterMm);
+        bool boundedCorrection = result.correctionMagnitudeMm <= Mathf.Max(0f, maximumCorrectionMagnitudeMm);
+        bool centerPass = result.centerErrorAfterMm <= Mathf.Max(0f, maximumCenterErrorMm);
+        bool centerImproved = result.centerErrorAfterMm + Mathf.Max(0f, minimumCenterImprovementMm) < result.centerErrorBeforeMm;
+
+        result.applied = stableTraining && boundedCorrection && centerPass && centerImproved;
+        if (!stableTraining)
+            result.decision = $"Rejected: eight-point residuals are not a consistent bias (RMS {result.trainingRmsAfterMm:F2} mm).";
+        else if (!boundedCorrection)
+            result.decision = $"Rejected: correction {result.correctionMagnitudeMm:F2} mm exceeds the safety limit.";
+        else if (!centerPass)
+            result.decision = $"Rejected: held-out center error remains {result.centerErrorAfterMm:F2} mm.";
+        else if (!centerImproved)
+            result.decision = $"Rejected: held-out center did not improve ({result.centerErrorBeforeMm:F2} -> {result.centerErrorAfterMm:F2} mm).";
+        else
+            result.decision = $"Applied: held-out center improved {result.centerErrorBeforeMm:F2} -> {result.centerErrorAfterMm:F2} mm.";
+
+        return result;
     }
 }

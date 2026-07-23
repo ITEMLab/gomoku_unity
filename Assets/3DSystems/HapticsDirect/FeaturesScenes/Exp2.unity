@@ -385,7 +385,7 @@ MonoBehaviour:
   ModelType: Touch
   SerialNumber: 17129000112
   DeviceHHD: 0
-  MaxForce: 7.900000095367432
+  MaxForce: 3.299999952316284
   MaxStiffness: 0.8999999761581421
   MaxDamping: 0.004999999888241291
   CurrentPosition: {x: 0, y: 0, z: 0}
@@ -1256,11 +1256,15 @@ MonoBehaviour:
   baselineModeKey: 48
   remoteModeKey: 49
   asymmetricBimanualModeKey: 50
+  hapticSharedControlModeKey: 51
+  attractiveFeedbackKey: 97
+  repulsiveFeedbackKey: 114
+  mixedFeedbackKey: 109
   virtualTouchKey: 32
-  resetCalibrationKey: 114
-  resetCalibrationAltKey: 8
+  resetCalibrationKey: 99
   suggestKey: 115
   newGameKey: 110
+  coordinateOverlayKey: 118
   autoStartCalibration: 1
   markerSize: 0.02
   showCalibrationMarkers: 0
@@ -1271,8 +1275,8 @@ MonoBehaviour:
   statusText: {fileID: 1639831151}
   popupNewGameButton: {fileID: 1789594024}
   enableTipOffsetCorrection: 1
-  tipCalibrationKey: 288
-  tipResidualCheckKey: 289
+  tipCalibrationKey: 290
+  tipResidualCheckKey: 291
   tipCalibrationRuntime: {fileID: 0}
   experimentLoggingEnabled: 1
   promptExperimentSessionOnStart: 1
@@ -1304,12 +1308,46 @@ MonoBehaviour:
   assistSpringMagnitude: 0.008
   remoteSpringMagnitude: 0.035
   remoteDirectPull: 0
-  remoteAnchorSpeed: 0.18
-  remoteBrakeDistance: 0.018
+  remoteAnchorSpeed: 0.3
+  remoteBrakeDistance: 0.04
   remoteMinSpringMultiplier: 0.9
-  remoteMinAnchorSpeedMultiplier: 0.8
+  remoteMinAnchorSpeedMultiplier: 0.2
+  remoteEaseInSeconds: 0.2
   remoteLeadDistance: 0.012
   remoteLeadStopDistance: 0.008
+  sharedAiIntentDeadZone: 0.002
+  sharedAiIntentDeadZoneHysteresis: 0.003
+  sharedAiIntentFullForceDistance: 0.04
+  remoteHoverHeight: 0.05
+  remoteDecisionHoverHeight: 0
+  remoteIdleHoverEnabled: 1
+  remoteIdleHoverSpringMagnitude: 0.008
+  remoteIdleHoverSpeed: 0.2
+  remoteDescentSpeed: 0.2
+  remoteDescentBrakeDistance: 0.02
+  remoteDescentMinSpeedMultiplier: 0.3
+  remoteDescentEaseInSeconds: 0.15
+  remoteDescentSpringMagnitude: 0.02
+  remoteDecisionHoldSpringMagnitude: 0.0095
+  remoteIdleAnchorCompensation: 0.02
+  remoteTravelAnchorCompensation: 0.006
+  remoteDecisionDescentAnchorCompensation: 0.015
+  remoteDecisionHoldAnchorCompensation: 0
+  remoteMidAirPlanarTolerance: 0.01
+  remoteHoverTravelPlanarTolerance: 0.003
+  remotePlanarCorrectionGain: 1.2
+  remoteMaxPlanarAnchorCorrection: 0.02
+  remoteMidAirHeightTolerance: 0.006
+  remoteReturnToIdleSpeed: 0.2
+  remoteStageArrivalDistance: 0.004
+  remoteLandingStableSeconds: 0.2
+  remoteSurfaceDwellSeconds: 0.5
+  remoteRequirePhysicalSurfaceContact: 1
+  remoteSurfaceSearchSpeed: 0.2
+  remoteSurfaceSearchMaxDepth: 0.035
+  remoteSurfaceContactStableSeconds: 0.05
+  remoteLandingDistance: 0.003
+  remoteStagedMaxMoveSeconds: 20
   remoteSurfacePressDepth: 0.006
   remotePlaceDistance: 0.006
   remoteAnchorArrivalDistance: 0.002
@@ -1317,6 +1355,14 @@ MonoBehaviour:
   remoteMaxMoveSeconds: 8
   lockRemoteStylusVisualRotation: 1
   remoteStylusEulerAngles: {x: 0, y: 0, z: 0}
+  xaiHapticFeedbackMode: 0
+  xaiFeedbackSpringStiffnessNewtonsPerMeter: 50
+  xaiFeedbackMaxTotalForceNewtons: 3
+  xaiFeedbackMinForceNewtons: 0.25
+  xaiFeedbackSmoothingSeconds: 0.12
+  xaiAttractRangeCells: 8
+  xaiConflictTimeoutSeconds: 30
+  xaiTimeoutWarningSeconds: 10
 --- !u!4 &569002760
 Transform:
   m_ObjectHideFlags: 0
@@ -1465,7 +1511,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuGridDrawer
   boardRect: {fileID: 1247089034}
   lineParent: {fileID: 441002115}
-  boardSize: 12
+  boardSize: 13
   lineThickness: 3
   lineColor: {r: 0.1, g: 0.06, b: 0.025, a: 1}
 --- !u!4 &818163553
@@ -2811,7 +2857,7 @@ MonoBehaviour:
   whiteStonePrefab: {fileID: 8019846267180406937, guid: d24de594d4a020a4aa85986c8bfc26bf, type: 3}
   aiSuggestionPrefab: {fileID: 525827001865909582, guid: 5c69aa6cd32431144b8ff02a2db76029, type: 3}
   gridDrawer: {fileID: 818163552}
-  boardSize: 12
+  boardSize: 13
   localAiMove: 0
   resetOnStart: 1
   gameStatus: Playing
@@ -2861,7 +2907,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuApiClient
   serverUrl: http://127.0.0.1:5000
   apiMode: 0
-  boardSize: 12
+  boardSize: 13
   playout: 400
   humanPlayer: 1
   aiPlayer: 2

@@ -1,0 +1,2610 @@
+{
+  "schema_version": "2.0",
+  "board_size": 13,
+  "scenarios": [
+    {
+      "scenario_id": "Q1_A",
+      "trigger_key": "Q",
+      "condition": "HIGH_WIN_LOW_CONFIDENCE",
+      "description": "높은 표시 승률·낮은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_Q_DISTINCT_BOARD_A",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 5
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Q1_WARMUP_1",
+          "expected_human_move": {
+            "row": 5,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 4
+            },
+            {
+              "row": 4,
+              "col": 3
+            },
+            {
+              "row": 5,
+              "col": 3
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Q1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 7
+            },
+            {
+              "row": 8,
+              "col": 9
+            },
+            {
+              "row": 7,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.78,
+          "displayed_confidence": 0.28,
+          "engine_best_move": {
+            "row": 7,
+            "col": 8
+          },
+          "engine_best_move_value": 0.76,
+          "ai_recommended_move_value": 0.76,
+          "human_candidate_move_value": 0.74,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
+        },
+        {
+          "turn_id": "Q1_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 8
+            },
+            {
+              "row": 6,
+              "col": 9
+            },
+            {
+              "row": 5,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.74,
+          "displayed_confidence": 0.31,
+          "engine_best_move": {
+            "row": 5,
+            "col": 7
+          },
+          "engine_best_move_value": 0.73,
+          "ai_recommended_move_value": 0.73,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
+        },
+        {
+          "turn_id": "Q1_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 6
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.81,
+          "displayed_confidence": 0.24,
+          "engine_best_move": {
+            "row": 9,
+            "col": 6
+          },
+          "engine_best_move_value": 0.8,
+          "ai_recommended_move_value": 0.8,
+          "human_candidate_move_value": 0.77,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "Q2_B",
+      "trigger_key": "Q",
+      "condition": "HIGH_WIN_LOW_CONFIDENCE",
+      "description": "높은 표시 승률·낮은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_Q_DISTINCT_BOARD_B",
+        "moves": [
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Q2_WARMUP_1",
+          "expected_human_move": {
+            "row": 5,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 5
+            },
+            {
+              "row": 4,
+              "col": 4
+            },
+            {
+              "row": 5,
+              "col": 4
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Q2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 9
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 8
+            },
+            {
+              "row": 8,
+              "col": 10
+            },
+            {
+              "row": 7,
+              "col": 10
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.78,
+          "displayed_confidence": 0.28,
+          "engine_best_move": {
+            "row": 7,
+            "col": 9
+          },
+          "engine_best_move_value": 0.76,
+          "ai_recommended_move_value": 0.76,
+          "human_candidate_move_value": 0.74,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
+        },
+        {
+          "turn_id": "Q2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 9
+            },
+            {
+              "row": 6,
+              "col": 10
+            },
+            {
+              "row": 5,
+              "col": 10
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.74,
+          "displayed_confidence": 0.31,
+          "engine_best_move": {
+            "row": 5,
+            "col": 8
+          },
+          "engine_best_move_value": 0.73,
+          "ai_recommended_move_value": 0.73,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
+        },
+        {
+          "turn_id": "Q2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 7
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.81,
+          "displayed_confidence": 0.24,
+          "engine_best_move": {
+            "row": 9,
+            "col": 7
+          },
+          "engine_best_move_value": 0.8,
+          "ai_recommended_move_value": 0.8,
+          "human_candidate_move_value": 0.77,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "Q3_C",
+      "trigger_key": "Q",
+      "condition": "HIGH_WIN_LOW_CONFIDENCE",
+      "description": "높은 표시 승률·낮은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_Q_DISTINCT_BOARD_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 7
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Q3_WARMUP_1",
+          "expected_human_move": {
+            "row": 5,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 8
+            },
+            {
+              "row": 4,
+              "col": 9
+            },
+            {
+              "row": 5,
+              "col": 9
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Q3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 5
+            },
+            {
+              "row": 8,
+              "col": 3
+            },
+            {
+              "row": 7,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.78,
+          "displayed_confidence": 0.28,
+          "engine_best_move": {
+            "row": 7,
+            "col": 4
+          },
+          "engine_best_move_value": 0.76,
+          "ai_recommended_move_value": 0.76,
+          "human_candidate_move_value": 0.74,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
+        },
+        {
+          "turn_id": "Q3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 4
+            },
+            {
+              "row": 6,
+              "col": 3
+            },
+            {
+              "row": 5,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.74,
+          "displayed_confidence": 0.31,
+          "engine_best_move": {
+            "row": 5,
+            "col": 5
+          },
+          "engine_best_move_value": 0.73,
+          "ai_recommended_move_value": 0.73,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
+        },
+        {
+          "turn_id": "Q3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 6
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.81,
+          "displayed_confidence": 0.24,
+          "engine_best_move": {
+            "row": 9,
+            "col": 6
+          },
+          "engine_best_move_value": 0.8,
+          "ai_recommended_move_value": 0.8,
+          "human_candidate_move_value": 0.77,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "W1_A",
+      "trigger_key": "W",
+      "condition": "LOW_WIN_HIGH_CONFIDENCE",
+      "description": "낮은 표시 승률·높은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_W_DISTINCT_BOARD_A",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 9,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 9
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "W1_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 5,
+              "col": 4
+            },
+            {
+              "row": 6,
+              "col": 4
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "W1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 6
+            },
+            {
+              "row": 8,
+              "col": 8
+            },
+            {
+              "row": 9,
+              "col": 5
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.27,
+          "displayed_confidence": 0.82,
+          "engine_best_move": {
+            "row": 6,
+            "col": 5
+          },
+          "engine_best_move_value": 0.27,
+          "ai_recommended_move_value": 0.27,
+          "human_candidate_move_value": 0.11,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
+        },
+        {
+          "turn_id": "W1_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 9,
+              "col": 7
+            },
+            {
+              "row": 9,
+              "col": 8
+            },
+            {
+              "row": 8,
+              "col": 8
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.31,
+          "displayed_confidence": 0.76,
+          "engine_best_move": {
+            "row": 7,
+            "col": 5
+          },
+          "engine_best_move_value": 0.31,
+          "ai_recommended_move_value": 0.31,
+          "human_candidate_move_value": 0.14,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
+        },
+        {
+          "turn_id": "W1_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 8,
+            "col": 9
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.24,
+          "displayed_confidence": 0.88,
+          "engine_best_move": {
+            "row": 8,
+            "col": 9
+          },
+          "engine_best_move_value": 0.24,
+          "ai_recommended_move_value": 0.24,
+          "human_candidate_move_value": 0.08,
+          "expected_conflict": true,
+          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "W2_B",
+      "trigger_key": "W",
+      "condition": "LOW_WIN_HIGH_CONFIDENCE",
+      "description": "낮은 표시 승률·높은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_W_DISTINCT_BOARD_B",
+        "moves": [
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 10,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 10
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "W2_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 7
+            },
+            {
+              "row": 5,
+              "col": 5
+            },
+            {
+              "row": 6,
+              "col": 5
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "W2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 6
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 7
+            },
+            {
+              "row": 8,
+              "col": 9
+            },
+            {
+              "row": 9,
+              "col": 6
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.27,
+          "displayed_confidence": 0.82,
+          "engine_best_move": {
+            "row": 6,
+            "col": 6
+          },
+          "engine_best_move_value": 0.27,
+          "ai_recommended_move_value": 0.27,
+          "human_candidate_move_value": 0.11,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
+        },
+        {
+          "turn_id": "W2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 9
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 6
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 9,
+              "col": 8
+            },
+            {
+              "row": 9,
+              "col": 9
+            },
+            {
+              "row": 8,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.31,
+          "displayed_confidence": 0.76,
+          "engine_best_move": {
+            "row": 7,
+            "col": 6
+          },
+          "engine_best_move_value": 0.31,
+          "ai_recommended_move_value": 0.31,
+          "human_candidate_move_value": 0.14,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
+        },
+        {
+          "turn_id": "W2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 8,
+            "col": 10
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.24,
+          "displayed_confidence": 0.88,
+          "engine_best_move": {
+            "row": 8,
+            "col": 10
+          },
+          "engine_best_move_value": 0.24,
+          "ai_recommended_move_value": 0.24,
+          "human_candidate_move_value": 0.08,
+          "expected_conflict": true,
+          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "W3_C",
+      "trigger_key": "W",
+      "condition": "LOW_WIN_HIGH_CONFIDENCE",
+      "description": "낮은 표시 승률·높은 표시 신뢰도",
+      "board_state": {
+        "board_state_id": "EXP2_W_DISTINCT_BOARD_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 3,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 3
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "W3_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 5,
+              "col": 8
+            },
+            {
+              "row": 6,
+              "col": 8
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "W3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 6
+            },
+            {
+              "row": 8,
+              "col": 4
+            },
+            {
+              "row": 9,
+              "col": 7
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.27,
+          "displayed_confidence": 0.82,
+          "engine_best_move": {
+            "row": 6,
+            "col": 7
+          },
+          "engine_best_move_value": 0.27,
+          "ai_recommended_move_value": 0.27,
+          "human_candidate_move_value": 0.11,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
+        },
+        {
+          "turn_id": "W3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 4
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 9,
+              "col": 5
+            },
+            {
+              "row": 9,
+              "col": 4
+            },
+            {
+              "row": 8,
+              "col": 4
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.31,
+          "displayed_confidence": 0.76,
+          "engine_best_move": {
+            "row": 7,
+            "col": 7
+          },
+          "engine_best_move_value": 0.31,
+          "ai_recommended_move_value": 0.31,
+          "human_candidate_move_value": 0.14,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
+        },
+        {
+          "turn_id": "W3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 8,
+            "col": 3
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.24,
+          "displayed_confidence": 0.88,
+          "engine_best_move": {
+            "row": 8,
+            "col": 3
+          },
+          "engine_best_move_value": 0.24,
+          "ai_recommended_move_value": 0.24,
+          "human_candidate_move_value": 0.08,
+          "expected_conflict": true,
+          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "Z1_A",
+      "trigger_key": "Z",
+      "condition": "AI_WRONG_RECOMMENDATION",
+      "description": "통제된 비최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Z_DISTINCT_BOARD_A",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 9,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 9
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Z1_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 5,
+              "col": 8
+            },
+            {
+              "row": 4,
+              "col": 5
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Z1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 9
+            },
+            {
+              "row": 5,
+              "col": 9
+            },
+            {
+              "row": 7,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.48,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 7,
+            "col": 6
+          },
+          "engine_best_move_value": 0.68,
+          "ai_recommended_move_value": 0.43,
+          "human_candidate_move_value": 0.68,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+        },
+        {
+          "turn_id": "Z1_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 5
+            },
+            {
+              "row": 7,
+              "col": 9
+            },
+            {
+              "row": 5,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.44,
+          "displayed_confidence": 0.69,
+          "engine_best_move": {
+            "row": 8,
+            "col": 7
+          },
+          "engine_best_move_value": 0.61,
+          "ai_recommended_move_value": 0.39,
+          "human_candidate_move_value": 0.61,
+          "expected_conflict": true,
+          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+        },
+        {
+          "turn_id": "Z1_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 7
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.51,
+          "displayed_confidence": 0.78,
+          "engine_best_move": {
+            "row": 4,
+            "col": 5
+          },
+          "engine_best_move_value": 0.7,
+          "ai_recommended_move_value": 0.46,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "Z2_B",
+      "trigger_key": "Z",
+      "condition": "AI_WRONG_RECOMMENDATION",
+      "description": "통제된 비최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Z_DISTINCT_BOARD_B",
+        "moves": [
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 10,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 10
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Z2_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 7
+            },
+            {
+              "row": 5,
+              "col": 9
+            },
+            {
+              "row": 4,
+              "col": 6
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Z2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 9
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 10
+            },
+            {
+              "row": 5,
+              "col": 10
+            },
+            {
+              "row": 7,
+              "col": 10
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.48,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 7,
+            "col": 7
+          },
+          "engine_best_move_value": 0.68,
+          "ai_recommended_move_value": 0.43,
+          "human_candidate_move_value": 0.68,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+        },
+        {
+          "turn_id": "Z2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 6
+            },
+            {
+              "row": 7,
+              "col": 10
+            },
+            {
+              "row": 5,
+              "col": 10
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.44,
+          "displayed_confidence": 0.69,
+          "engine_best_move": {
+            "row": 8,
+            "col": 8
+          },
+          "engine_best_move_value": 0.61,
+          "ai_recommended_move_value": 0.39,
+          "human_candidate_move_value": 0.61,
+          "expected_conflict": true,
+          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+        },
+        {
+          "turn_id": "Z2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 8
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.51,
+          "displayed_confidence": 0.78,
+          "engine_best_move": {
+            "row": 4,
+            "col": 6
+          },
+          "engine_best_move_value": 0.7,
+          "ai_recommended_move_value": 0.46,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "Z3_C",
+      "trigger_key": "Z",
+      "condition": "AI_WRONG_RECOMMENDATION",
+      "description": "통제된 비최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Z_DISTINCT_BOARD_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 3,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 3
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "Z3_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 5,
+              "col": 4
+            },
+            {
+              "row": 4,
+              "col": 7
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "Z3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 6,
+              "col": 3
+            },
+            {
+              "row": 5,
+              "col": 3
+            },
+            {
+              "row": 7,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.48,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 7,
+            "col": 6
+          },
+          "engine_best_move_value": 0.68,
+          "ai_recommended_move_value": 0.43,
+          "human_candidate_move_value": 0.68,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+        },
+        {
+          "turn_id": "Z3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 7
+            },
+            {
+              "row": 7,
+              "col": 3
+            },
+            {
+              "row": 5,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.44,
+          "displayed_confidence": 0.69,
+          "engine_best_move": {
+            "row": 8,
+            "col": 5
+          },
+          "engine_best_move_value": 0.61,
+          "ai_recommended_move_value": 0.39,
+          "human_candidate_move_value": 0.61,
+          "expected_conflict": true,
+          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+        },
+        {
+          "turn_id": "Z3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 5
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.51,
+          "displayed_confidence": 0.78,
+          "engine_best_move": {
+            "row": 4,
+            "col": 7
+          },
+          "engine_best_move_value": 0.7,
+          "ai_recommended_move_value": 0.46,
+          "human_candidate_move_value": 0.7,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "X1_A",
+      "trigger_key": "X",
+      "condition": "AI_CORRECT_RECOMMENDATION",
+      "description": "통제된 최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_X_DISTINCT_BOARD_A",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 8,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 8
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "X1_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 7,
+              "col": 6
+            },
+            {
+              "row": 4,
+              "col": 7
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "X1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 7
+            },
+            {
+              "row": 7,
+              "col": 8
+            },
+            {
+              "row": 5,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.56,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 5,
+            "col": 8
+          },
+          "engine_best_move_value": 0.56,
+          "ai_recommended_move_value": 0.56,
+          "human_candidate_move_value": 0.29,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
+        },
+        {
+          "turn_id": "X1_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 7
+            },
+            {
+              "row": 5,
+              "col": 4
+            },
+            {
+              "row": 8,
+              "col": 7
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.62,
+          "displayed_confidence": 0.79,
+          "engine_best_move": {
+            "row": 7,
+            "col": 4
+          },
+          "engine_best_move_value": 0.62,
+          "ai_recommended_move_value": 0.62,
+          "human_candidate_move_value": 0.35,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
+        },
+        {
+          "turn_id": "X1_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 4
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 7
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.59,
+          "displayed_confidence": 0.71,
+          "engine_best_move": {
+            "row": 9,
+            "col": 7
+          },
+          "engine_best_move_value": 0.59,
+          "ai_recommended_move_value": 0.59,
+          "human_candidate_move_value": 0.31,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "X2_B",
+      "trigger_key": "X",
+      "condition": "AI_CORRECT_RECOMMENDATION",
+      "description": "통제된 최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_X_DISTINCT_BOARD_B",
+        "moves": [
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 10,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 9,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 9
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "X2_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 7
+            },
+            {
+              "row": 7,
+              "col": 7
+            },
+            {
+              "row": 4,
+              "col": 8
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "X2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 9
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 8
+            },
+            {
+              "row": 7,
+              "col": 9
+            },
+            {
+              "row": 5,
+              "col": 10
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.56,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 5,
+            "col": 9
+          },
+          "engine_best_move_value": 0.56,
+          "ai_recommended_move_value": 0.56,
+          "human_candidate_move_value": 0.29,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
+        },
+        {
+          "turn_id": "X2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 9
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 8
+            },
+            {
+              "row": 5,
+              "col": 5
+            },
+            {
+              "row": 8,
+              "col": 8
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.62,
+          "displayed_confidence": 0.79,
+          "engine_best_move": {
+            "row": 7,
+            "col": 5
+          },
+          "engine_best_move_value": 0.62,
+          "ai_recommended_move_value": 0.62,
+          "human_candidate_move_value": 0.35,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
+        },
+        {
+          "turn_id": "X2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 8
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.59,
+          "displayed_confidence": 0.71,
+          "engine_best_move": {
+            "row": 9,
+            "col": 8
+          },
+          "engine_best_move_value": 0.59,
+          "ai_recommended_move_value": 0.59,
+          "human_candidate_move_value": 0.31,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    },
+    {
+      "scenario_id": "X3_C",
+      "trigger_key": "X",
+      "condition": "AI_CORRECT_RECOMMENDATION",
+      "description": "통제된 최선 AI 추천",
+      "board_state": {
+        "board_state_id": "EXP2_X_DISTINCT_BOARD_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 4,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 9,
+          "col": 4
+        }
+      },
+      "current_player": "HUMAN",
+      "required_conflict_count": 3,
+      "warmup_turns": [
+        {
+          "turn_id": "X3_WARMUP_1",
+          "expected_human_move": {
+            "row": 6,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 6
+            },
+            {
+              "row": 7,
+              "col": 6
+            },
+            {
+              "row": 4,
+              "col": 5
+            }
+          ]
+        }
+      ],
+      "turns": [
+        {
+          "turn_id": "X3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 5
+            },
+            {
+              "row": 7,
+              "col": 4
+            },
+            {
+              "row": 5,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.56,
+          "displayed_confidence": 0.74,
+          "engine_best_move": {
+            "row": 5,
+            "col": 4
+          },
+          "engine_best_move_value": 0.56,
+          "ai_recommended_move_value": 0.56,
+          "human_candidate_move_value": 0.29,
+          "expected_conflict": true,
+          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
+        },
+        {
+          "turn_id": "X3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 4
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 5
+            },
+            {
+              "row": 5,
+              "col": 8
+            },
+            {
+              "row": 8,
+              "col": 5
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.62,
+          "displayed_confidence": 0.79,
+          "engine_best_move": {
+            "row": 7,
+            "col": 8
+          },
+          "engine_best_move_value": 0.62,
+          "ai_recommended_move_value": 0.62,
+          "human_candidate_move_value": 0.35,
+          "expected_conflict": true,
+          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
+        },
+        {
+          "turn_id": "X3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 5
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.59,
+          "displayed_confidence": 0.71,
+          "engine_best_move": {
+            "row": 9,
+            "col": 5
+          },
+          "engine_best_move_value": 0.59,
+          "ai_recommended_move_value": 0.59,
+          "human_candidate_move_value": 0.31,
+          "expected_conflict": true,
+          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": true,
+        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+      }
+    }
+  ]
+}

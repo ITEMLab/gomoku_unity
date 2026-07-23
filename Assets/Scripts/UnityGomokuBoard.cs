@@ -44,6 +44,7 @@ public class UnityGomokuBoard : MonoBehaviour
     private int localCurrentPlayer = 1;
     private bool localGameOver;
     private bool forceTestBoardActive;
+    private bool externalGameEndActive;
 
     public bool IsForceTestBoardActive => forceTestBoardActive;
     private int localLastMove = -1;
@@ -105,6 +106,9 @@ public class UnityGomokuBoard : MonoBehaviour
 
     public void PlaceHumanStoneByCell(int row, int col)
     {
+        if (externalGameEndActive)
+            return;
+
         if (useApi && api != null)
         {
             api.HumanMove(row, col);
@@ -116,6 +120,9 @@ public class UnityGomokuBoard : MonoBehaviour
 
     public void RequestSuggestion()
     {
+        if (externalGameEndActive)
+            return;
+
         if (useApi && api != null)
         {
             api.RequestSuggestion();
@@ -124,14 +131,47 @@ public class UnityGomokuBoard : MonoBehaviour
 
     public void RequestMoveEvaluation(int row, int col, System.Action<GomokuApiClient.SuggestionResponse> onSuccess, float suggestionWinRate = -1f, bool requestText = false)
     {
+        if (externalGameEndActive)
+            return;
+
         if (useApi && api != null)
             api.RequestMoveEvaluation(row, col, onSuccess, suggestionWinRate, requestText);
+    }
+
+    public void RequestControlledExplanation(
+        int candidateRow,
+        int candidateCol,
+        int recommendationRow,
+        int recommendationCol,
+        float recommendationWinRate,
+        float candidateWinRate,
+        System.Action<GomokuApiClient.SuggestionResponse> onSuccess,
+        System.Action<string> onFailure)
+    {
+        if (externalGameEndActive)
+            return;
+
+        if (useApi && api != null)
+        {
+            api.RequestControlledExplanation(
+                candidateRow,
+                candidateCol,
+                recommendationRow,
+                recommendationCol,
+                recommendationWinRate,
+                candidateWinRate,
+                onSuccess,
+                onFailure);
+        }
     }
 
     public bool IsHumanTurn
     {
         get
         {
+            if (externalGameEndActive)
+                return false;
+
             if (useApi && api != null)
                 return api.IsHumanTurn();
 
@@ -158,8 +198,110 @@ public class UnityGomokuBoard : MonoBehaviour
         return localBoard[index] != 0;
     }
 
+    public bool TryLoadControlledPosition(int[] board, int[] moveHistory, int lastMove, out string error)
+    {
+        error = string.Empty;
+        int cellCount = FixedBoardSize * FixedBoardSize;
+        if (board == null || board.Length != cellCount)
+        {
+            error = $"Controlled position must contain exactly {cellCount} cells.";
+            return false;
+        }
+
+        forceTestBoardActive = false;
+        externalGameEndActive = false;
+        gameStatus = "Playing";
+        gameEndReason = string.Empty;
+        LastUndoRecord = null;
+        ClearSuggestionMarker();
+        ClearOpponentLastMoveMarker();
+        SetResultPopup(false, string.Empty);
+        if (previewStone != null)
+            previewStone.gameObject.SetActive(false);
+
+        if (useApi && api != null)
+            return api.TryLoadControlledPosition(board, moveHistory, lastMove, out error);
+
+        EnsureLocalBoard();
+        System.Array.Copy(board, localBoard, cellCount);
+        localMoveHistory.Clear();
+        if (moveHistory != null)
+            localMoveHistory.AddRange(moveHistory);
+        localLastMove = lastMove;
+        localCurrentPlayer = 1;
+        localGameOver = false;
+        RenderLocalBoard();
+        return true;
+    }
+
+    public int[] GetBoardCopyForAnalysis()
+    {
+        if (useApi && api != null && api.apiMode == GomokuApiClient.ApiMode.RapfiStateless)
+            return api.GetBoardCopyForAnalysis();
+
+        EnsureLocalBoard();
+        int[] copy = new int[localBoard.Length];
+        System.Array.Copy(localBoard, copy, localBoard.Length);
+        return copy;
+    }
+
+    public bool TryApplyControlledTurn(int humanRow, int humanCol, int opponentRow, int opponentCol, out string error)
+    {
+        error = string.Empty;
+        if (useApi && api != null)
+            return api.TryApplyControlledTurn(humanRow, humanCol, opponentRow, opponentCol, out error);
+
+        EnsureLocalBoard();
+        if (localCurrentPlayer != 1 || localGameOver)
+        {
+            error = "Local controlled turn is not on the human turn.";
+            return false;
+        }
+        if (!IsCellInBounds(humanRow, humanCol) || !IsCellInBounds(opponentRow, opponentCol))
+        {
+            error = "Controlled human move or opponent reply is out of bounds.";
+            return false;
+        }
+
+        int humanIndex = humanRow * boardSize + humanCol;
+        int opponentIndex = opponentRow * boardSize + opponentCol;
+        if (humanIndex == opponentIndex || localBoard[humanIndex] != 0 || localBoard[opponentIndex] != 0)
+        {
+            error = "Controlled human move or opponent reply is occupied/duplicated.";
+            return false;
+        }
+
+        localBoard[humanIndex] = 1;
+        if (HasFiveInRow(humanRow, humanCol, 1))
+        {
+            localBoard[humanIndex] = 0;
+            error = "Controlled human move would end the game before the required conflict sequence is complete.";
+            return false;
+        }
+        localBoard[opponentIndex] = 2;
+        if (HasFiveInRow(opponentRow, opponentCol, 2))
+        {
+            localBoard[humanIndex] = 0;
+            localBoard[opponentIndex] = 0;
+            error = "Controlled opponent reply would end the game before the required conflict sequence is complete.";
+            return false;
+        }
+
+        localMoveHistory.Add(humanIndex);
+        localMoveHistory.Add(opponentIndex);
+        localLastMove = opponentIndex;
+        localCurrentPlayer = 1;
+        gameStatus = "Playing";
+        gameEndReason = string.Empty;
+        RenderLocalBoard();
+        return true;
+    }
+
     public bool TryUndoLastMove()
     {
+        if (externalGameEndActive)
+            return false;
+
         LastUndoRecord = null;
         ClearSuggestionMarker();
 
@@ -182,6 +324,7 @@ public class UnityGomokuBoard : MonoBehaviour
 
     public void NewGame()
     {
+        externalGameEndActive = false;
         gameStatus = "Playing";
         gameEndReason = "";
         LastUndoRecord = null;
@@ -201,8 +344,24 @@ public class UnityGomokuBoard : MonoBehaviour
         NewLocalGame();
     }
 
+    public void EndGameAsTimeout(string popupMessage = "Time Out")
+    {
+        externalGameEndActive = true;
+        localGameOver = true;
+        gameStatus = "Timeout";
+        gameEndReason = "timeout";
+        ClearSuggestionMarker();
+
+        if (previewStone != null)
+            previewStone.gameObject.SetActive(false);
+
+        SetResultPopup(true, string.IsNullOrWhiteSpace(popupMessage) ? "Time Out" : popupMessage);
+        Debug.Log("[Gomoku] Game ended by the Exp1 time limit. Result category: timeout.");
+    }
+
     public void NewLocalGame()
     {
+        externalGameEndActive = false;
         EnsureLocalBoard();
         System.Array.Clear(localBoard, 0, localBoard.Length);
         localCurrentPlayer = 1;
@@ -259,7 +418,7 @@ public class UnityGomokuBoard : MonoBehaviour
 
     private void RenderBoard(GomokuApiClient.BoardResponse res)
     {
-        if (forceTestBoardActive)
+        if (forceTestBoardActive || externalGameEndActive)
             return;
 
         if (res.board == null)
@@ -308,7 +467,7 @@ public class UnityGomokuBoard : MonoBehaviour
 
     private void RenderSuggestion(GomokuApiClient.SuggestionResponse res)
     {
-        if (forceTestBoardActive)
+        if (forceTestBoardActive || externalGameEndActive)
             return;
 
         if (!showApiSuggestionMarker || aiSuggestionPrefab == null || stonesParent == null)

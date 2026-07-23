@@ -107,7 +107,7 @@ public static class GomokuHapticSceneSetup
             "Calibration 4 top-left: --\n" +
             "Stylus lower button: PLACE OFF\n" +
             "Stylus shadow: OFF\n" +
-            "Next: 1   Board touch/click: place   T: stylus option   S: shadow   Modes: 1/2/3/4/5/6/7/8";
+            "Next: 1   Board touch/click: place   T: stylus option   S: shadow   Modes: 0/1/2/3/4, F11=10, E=XAI";
 
         GameObject xaiPanel = CreateUiObject("SharedXAITextPanel", canvasRect, typeof(Image));
         RectTransform xaiPanelRect = xaiPanel.GetComponent<RectTransform>();
@@ -234,19 +234,16 @@ public static class GomokuHapticSceneSetup
         virtualTouch.stylusLowerButtonIndex = 1;
         virtualTouch.hideHapticVisuals = true;
         virtualTouch.manualModeKey = KeyCode.Alpha1;
-        virtualTouch.aiAssistModeKey = KeyCode.Alpha2;
-        virtualTouch.remoteControlModeKey = KeyCode.Alpha3;
-        virtualTouch.sharedXaiModeKey = KeyCode.Alpha4;
-        virtualTouch.xaiBlockModeKey = KeyCode.Alpha5;
-        virtualTouch.xaiAttractModeKey = KeyCode.Alpha6;
-        virtualTouch.xaiHapticBlockModeKey = KeyCode.Alpha7;
-        virtualTouch.xaiHapticAttractModeKey = KeyCode.Alpha8;
+        virtualTouch.conflictNoneModeKey = KeyCode.Alpha2;
+        virtualTouch.conflictRepulsiveModeKey = KeyCode.Alpha3;
+        virtualTouch.conflictAttractiveModeKey = KeyCode.Alpha4;
+        virtualTouch.forceTestModeKey = KeyCode.F11;
+        virtualTouch.explicitXaiToggleKey = KeyCode.E;
         virtualTouch.xaiForceVisualizationToggleKey = KeyCode.V;
         virtualTouch.xaiForceMonitorToggleKey = KeyCode.F;
         virtualTouch.xaiMoveMarkerToggleKey = KeyCode.C;
         virtualTouch.virtualTouchKey = KeyCode.T;
         virtualTouch.shadowToggleKey = KeyCode.S;
-        virtualTouch.resetCalibrationAltKey = KeyCode.Backspace;
         virtualTouch.showCalibrationMarkers = false;
         virtualTouch.aiServerUrl = api.serverUrl;
         virtualTouch.calibrationPrefsKey = "PhantomTouchGomokuCalibration";
@@ -334,13 +331,9 @@ public static class GomokuHapticSceneSetup
         string[] modeLabels =
         {
             "1 Manual",
-            "2 Assist",
-            "3 Remote",
-            "4 XAI",
-            "5 Block",
-            "6 Attract",
-            "7 H-Block",
-            "8 H-Attr"
+            "2 None",
+            "3 Repel",
+            "4 Attract"
         };
 
         for (int i = 0; i < modeLabels.Length; i++)
@@ -367,8 +360,8 @@ public static class GomokuHapticSceneSetup
         Button forceButton = CreateControlButton(panelRect, "ForceVisualization", "F Force", new Vector2(left, -94f), actionSize);
         UnityEventTools.AddPersistentListener(forceButton.onClick, virtualTouch.TriggerToggleXaiForceVisualization);
 
-        Button markerButton = CreateControlButton(panelRect, "MoveMarkers", "C Marks", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize);
-        UnityEventTools.AddPersistentListener(markerButton.onClick, virtualTouch.TriggerToggleHapticOnlyXaiMoveMarkers);
+        Button explicitXaiButton = CreateControlButton(panelRect, "ExplicitXai", "E XAI", new Vector2(left + 1f * (actionSize.x + gap), -94f), actionSize);
+        UnityEventTools.AddPersistentListener(explicitXaiButton.onClick, virtualTouch.TriggerToggleExplicitXaiDetails);
     }
 
     private static Button CreateControlButton(RectTransform parent, string name, string label, Vector2 anchoredPosition, Vector2 size)
