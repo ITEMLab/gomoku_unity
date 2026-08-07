@@ -997,6 +997,12 @@ MonoBehaviour:
   experimentRandomSeed: 0
   experimentLogDirectory: C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data
   hapticStreamHz: 100
+  practiceSession: 0
+  enableGameTimeLimit: 1
+  practiceGameTimeLimitSeconds: 180
+  extendedPracticeGameTimeLimitSeconds: 600
+  gameTimeLimitSeconds: 420
+  gameTimeWarningSeconds: 10
   showScreenControlButtons: 0
   controlButtonsPanel: {fileID: 0}
   stylusShadowVisible: 1

@@ -1258,13 +1258,16 @@ MonoBehaviour:
   asymmetricBimanualModeKey: 50
   hapticSharedControlModeKey: 51
   attractiveFeedbackKey: 97
-  repulsiveFeedbackKey: 114
+  repulsiveFeedbackKey: 112
   mixedFeedbackKey: 109
   virtualTouchKey: 32
   resetCalibrationKey: 99
   suggestKey: 115
   newGameKey: 110
   coordinateOverlayKey: 118
+  handednessLayoutToggleKey: 108
+  leftHandedLayout: 0
+  handednessBoardHorizontalOffset: 260
   autoStartCalibration: 1
   markerSize: 0.02
   showCalibrationMarkers: 0
@@ -1288,6 +1291,11 @@ MonoBehaviour:
   experimentRandomSeed: 0
   experimentLogDirectory: C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data
   hapticStreamHz: 100
+  practiceSession: 0
+  controlledScenarioSessionSeconds: 300
+  controlledScenarioSessionWarningSeconds: 10
+  freeGameSessionSeconds: 300
+  freeGameSessionWarningSeconds: 10
   showScreenControlButtons: 0
   controlButtonsPanel: {fileID: 0}
   aiServerUrl: http://127.0.0.1:5000
@@ -1304,6 +1312,10 @@ MonoBehaviour:
   allowMouseFingerFallback: 1
   humanFingerIntentColor: {r: 1, g: 0.72, b: 0.16, a: 0.72}
   humanFingerIntentMarkerSize: 74
+  touchClassificationTestKey: 282
+  penTouchMaximumSurfaceDistance: 0.005
+  penTouchMaximumPlanarDistanceCells: 0.5
+  logTouchSourceClassification: 1
   assistSnapDistance: 0.012
   assistSpringMagnitude: 0.008
   remoteSpringMagnitude: 0.035
@@ -1319,7 +1331,7 @@ MonoBehaviour:
   sharedAiIntentDeadZoneHysteresis: 0.003
   sharedAiIntentFullForceDistance: 0.04
   remoteHoverHeight: 0.05
-  remoteDecisionHoverHeight: 0
+  remoteDecisionHoverHeight: 0.003
   remoteIdleHoverEnabled: 1
   remoteIdleHoverSpringMagnitude: 0.008
   remoteIdleHoverSpeed: 0.2
@@ -1334,7 +1346,7 @@ MonoBehaviour:
   remoteDecisionDescentAnchorCompensation: 0.015
   remoteDecisionHoldAnchorCompensation: 0
   remoteMidAirPlanarTolerance: 0.01
-  remoteHoverTravelPlanarTolerance: 0.003
+  remoteHoverTravelPlanarTolerance: 0.004
   remotePlanarCorrectionGain: 1.2
   remoteMaxPlanarAnchorCorrection: 0.02
   remoteMidAirHeightTolerance: 0.006
@@ -1342,7 +1354,7 @@ MonoBehaviour:
   remoteStageArrivalDistance: 0.004
   remoteLandingStableSeconds: 0.2
   remoteSurfaceDwellSeconds: 0.5
-  remoteRequirePhysicalSurfaceContact: 1
+  remoteRequirePhysicalSurfaceContact: 0
   remoteSurfaceSearchSpeed: 0.2
   remoteSurfaceSearchMaxDepth: 0.035
   remoteSurfaceContactStableSeconds: 0.05
@@ -1355,12 +1367,13 @@ MonoBehaviour:
   remoteMaxMoveSeconds: 8
   lockRemoteStylusVisualRotation: 1
   remoteStylusEulerAngles: {x: 0, y: 0, z: 0}
-  xaiHapticFeedbackMode: 0
+  xaiHapticFeedbackMode: 2
   xaiFeedbackSpringStiffnessNewtonsPerMeter: 50
   xaiFeedbackMaxTotalForceNewtons: 3
   xaiFeedbackMinForceNewtons: 0.25
   xaiFeedbackSmoothingSeconds: 0.12
   xaiAttractRangeCells: 8
+  mixedForceVectorUiVersion: 11
   xaiConflictTimeoutSeconds: 30
   xaiTimeoutWarningSeconds: 10
 --- !u!4 &569002760
@@ -2505,7 +2518,7 @@ MonoBehaviour:
     Calibration
     4 top-left: --
 
-    Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset: R'
+    Next: 1   Modes: 0/1/2/3   New: N   Calib Reset: C'
 --- !u!1 &1789594023
 GameObject:
   m_ObjectHideFlags: 0

@@ -1,12 +1,1097 @@
 {
-  "schema_version": "2.0",
+  "schema_version": "2.3",
   "board_size": 13,
   "scenarios": [
     {
       "scenario_id": "Q1_A",
       "trigger_key": "Q",
-      "condition": "HIGH_WIN_LOW_CONFIDENCE",
-      "description": "높은 표시 승률·낮은 표시 신뢰도",
+      "condition": "IMMEDIATE_WIN_WRONG_RECOMMENDATION",
+      "description": "사용자 4목의 유일한 즉시 승리점 대신 틀린 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Q_IMMEDIATE_WIN_CENTER_SINGLE_END_FOUR_A",
+        "moves": [
+          {
+            "row": 6,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 6,
+          "col": 8
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "Q1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 3
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 6
+          },
+          "immediate_winning_move": {
+            "row": 6,
+            "col": 3
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 6,
+            "col": 3
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 1,
+          "expected_conflict": true,
+          "participant_safe_explanation": "사용자는 한 수로 오목을 완성할 수 있지만, AI는 즉시 승리점을 벗어난 수를 추천합니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_IMMEDIATE_WIN_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_SINGLE_END_FOUR",
+        "source_basis": "UNIQUE_IMMEDIATE_WIN_THREAT_CHAIN",
+        "notes": "A compact central position ordered by the live API values of the remaining target stones. The broken horizontal three appears only in the penultimate human turn and is completed into an open four on the immediately following human turn. The configured AI recommendation is a non-winning move evaluated by the live Flask engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup pair follows the live Flask assistant/opponent top-1 choices, and the earlier replay contains no ignored immediate win or mandatory block. Every conflict has exactly one immediate human winning square, that square is Flask engine-best, and the displayed recommendation value is the unmodified live-engine measurement.",
+        "replay_final_human_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_final_opponent_move": {
+          "row": 6,
+          "col": 8
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_engine_human_selected_rank": 1,
+        "replay_engine_opponent_top_move": {
+          "row": 6,
+          "col": 8
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 6,
+          "col": 8,
+          "player": 2
+        },
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
+      }
+    },
+    {
+      "scenario_id": "Q2_B",
+      "trigger_key": "Q",
+      "condition": "IMMEDIATE_WIN_WRONG_RECOMMENDATION",
+      "description": "사용자 4목의 유일한 즉시 승리점 대신 틀린 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Q_IMMEDIATE_WIN_DIAGONAL_SINGLE_END_FOUR_B",
+        "moves": [
+          {
+            "row": 3,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 8,
+          "col": 8
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "Q2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 3,
+            "col": 3
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 8
+          },
+          "immediate_winning_move": {
+            "row": 3,
+            "col": 3
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 3,
+            "col": 3
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 0.049551,
+          "human_candidate_move_value": 1,
+          "expected_conflict": true,
+          "participant_safe_explanation": "사용자는 한 수로 오목을 완성할 수 있지만, AI는 즉시 승리점을 벗어난 수를 추천합니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_IMMEDIATE_WIN_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "DIAGONAL_SINGLE_END_FOUR",
+        "source_basis": "UNIQUE_IMMEDIATE_WIN_THREAT_CHAIN",
+        "notes": "An independently arranged diagonal open-four setup with a wider asymmetric stone distribution. It is not a rotation or reflection of Q1. The configured AI recommendation is a non-winning move evaluated by the live Flask engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup pair follows the live Flask assistant/opponent top-1 choices, and the earlier replay contains no ignored immediate win or mandatory block. Every conflict has exactly one immediate human winning square, that square is Flask engine-best, and the displayed recommendation value is the unmodified live-engine measurement.",
+        "replay_final_human_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_final_opponent_move": {
+          "row": 8,
+          "col": 8
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_engine_human_selected_rank": 1,
+        "replay_engine_opponent_top_move": {
+          "row": 8,
+          "col": 8
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 8,
+          "col": 8,
+          "player": 2
+        },
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
+      }
+    },
+    {
+      "scenario_id": "Q3_C",
+      "trigger_key": "Q",
+      "condition": "IMMEDIATE_WIN_WRONG_RECOMMENDATION",
+      "description": "사용자 4목의 유일한 즉시 승리점 대신 틀린 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_Q_IMMEDIATE_WIN_CENTER_SINGLE_END_FOUR_FLIPPED_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 6,
+          "col": 8
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "Q3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 3
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 6
+          },
+          "immediate_winning_move": {
+            "row": 6,
+            "col": 3
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 6,
+            "col": 3
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 1,
+          "expected_conflict": true,
+          "participant_safe_explanation": "사용자는 한 수로 오목을 완성할 수 있지만, AI는 즉시 승리점을 벗어난 수를 추천합니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_IMMEDIATE_WIN_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_SINGLE_END_FOUR_FLIPPED",
+        "source_basis": "UNIQUE_IMMEDIATE_WIN_THREAT_CHAIN",
+        "notes": "A compact central position ordered by the live API values of the remaining target stones. The broken horizontal three appears only in the penultimate human turn and is completed into an open four on the immediately following human turn. The configured AI recommendation is a non-winning move evaluated by the live Flask engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup pair follows the live Flask assistant/opponent top-1 choices, and the earlier replay contains no ignored immediate win or mandatory block. Every conflict has exactly one immediate human winning square, that square is Flask engine-best, and the displayed recommendation value is the unmodified live-engine measurement.",
+        "replay_final_human_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_final_opponent_move": {
+          "row": 6,
+          "col": 8
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_engine_human_selected_rank": 1,
+        "replay_engine_opponent_top_move": {
+          "row": 6,
+          "col": 8
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 6,
+          "col": 8,
+          "player": 2
+        },
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
+      }
+    },
+    {
+      "scenario_id": "W1_A",
+      "trigger_key": "W",
+      "condition": "MUST_BLOCK_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막지 못하는 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_W_MINIMAL_SINGLE_OPPONENT_FOUR_A",
+        "moves": [
+          {
+            "row": 3,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 6,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "W1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 6
+          },
+          "mandatory_block_move": {
+            "row": 8,
+            "col": 8
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.593162,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 8,
+            "col": 8
+          },
+          "engine_best_move_value": 0.597252,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 0.597252,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "MINIMAL_SINGLE_OPPONENT_FOUR",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A minimal centered position containing only one opponent four and one unique blocking point. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup human move is a live Flask top-five assistant candidate and the threat-creating opponent move is live-engine evaluated; the earlier replay contains no ignored immediate win or mandatory block. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "replay_final_human_move": {
+          "row": 7,
+          "col": 5
+        },
+        "replay_final_opponent_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 6,
+          "col": 6
+        },
+        "replay_engine_human_selected_rank": 3,
+        "replay_engine_opponent_top_move": {
+          "row": 8,
+          "col": 6
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 6,
+          "col": 6,
+          "player": 2
+        },
+        "replay_engine_opponent_selected_move_value": 0.389885,
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
+      }
+    },
+    {
+      "scenario_id": "W2_B",
+      "trigger_key": "W",
+      "condition": "MUST_BLOCK_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막지 못하는 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_W_CENTER_FAN_CHAIN_B",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 2,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 5,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "W2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 8
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 8
+          },
+          "mandatory_block_move": {
+            "row": 7,
+            "col": 8
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 9
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.999865,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 7,
+            "col": 8
+          },
+          "engine_best_move_value": 0.999852,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 0.999852,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        },
+        {
+          "turn_id": "W2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 10
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 9
+          },
+          "mandatory_block_move": {
+            "row": 5,
+            "col": 10
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 8,
+              "col": 7
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.999492,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 5,
+            "col": 10
+          },
+          "engine_best_move_value": 0.999922,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 0.999922,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        },
+        {
+          "turn_id": "W2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 9,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 8,
+            "col": 8
+          },
+          "mandatory_block_move": {
+            "row": 9,
+            "col": 7
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 9,
+            "col": 7
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 1,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_FAN_CHAIN",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A compact central fan: diagonal four, then a horizontal four, then a vertical four. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup human move is a live Flask top-five assistant candidate and the threat-creating opponent move is live-engine evaluated; the earlier replay contains no ignored immediate win or mandatory block. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "replay_final_human_move": {
+          "row": 6,
+          "col": 4
+        },
+        "replay_final_opponent_move": {
+          "row": 5,
+          "col": 6
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 6,
+          "col": 4
+        },
+        "replay_engine_human_selected_rank": 1,
+        "replay_engine_opponent_top_move": {
+          "row": 5,
+          "col": 6
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 5,
+          "col": 6,
+          "player": 2
+        },
+        "replay_engine_opponent_selected_move_value": 0.0027,
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
+      }
+    },
+    {
+      "scenario_id": "W3_C",
+      "trigger_key": "W",
+      "condition": "MUST_BLOCK_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막지 못하는 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_W_CENTER_FAN_CHAIN_ROTATED_C_C",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 2,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 3,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 5,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "W3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 7
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 6
+          },
+          "mandatory_block_move": {
+            "row": 4,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 3,
+              "col": 5
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.999818,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 4,
+            "col": 7
+          },
+          "engine_best_move_value": 0.999838,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 0.999838,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        },
+        {
+          "turn_id": "W3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 2,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 3,
+            "col": 6
+          },
+          "mandatory_block_move": {
+            "row": 2,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 5,
+              "col": 8
+            }
+          ],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.999584,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 2,
+            "col": 5
+          },
+          "engine_best_move_value": 0.999924,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 0.999924,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        },
+        {
+          "turn_id": "W3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 5,
+            "col": 9
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 8
+          },
+          "mandatory_block_move": {
+            "row": 5,
+            "col": 9
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 5,
+            "col": 9
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 0,
+          "human_candidate_move_value": 1,
+          "expected_conflict": true,
+          "participant_safe_explanation": "가까운 돌과 연결해 반격 모양을 만들 수 있지만, 상대의 즉시 승리점은 막지 못하는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_FAN_CHAIN_ROTATED_C",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A compact central fan: diagonal four, then a horizontal four, then a vertical four. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. The final setup human move is a live Flask top-five assistant candidate and the threat-creating opponent move is live-engine evaluated; the earlier replay contains no ignored immediate win or mandatory block. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "replay_final_human_move": {
+          "row": 8,
+          "col": 6
+        },
+        "replay_final_opponent_move": {
+          "row": 5,
+          "col": 6
+        },
+        "replay_validation_status": "TACTICAL_AND_LIVE_ENGINE_SEQUENCE_VALIDATED",
+        "replay_engine_human_top_move": {
+          "row": 9,
+          "col": 3
+        },
+        "replay_engine_human_selected_rank": 2,
+        "replay_engine_opponent_top_move": {
+          "row": 3,
+          "col": 5
+        },
+        "replay_engine_opponent_selected_move": {
+          "row": 5,
+          "col": 6,
+          "player": 2
+        },
+        "replay_engine_opponent_selected_move_value": 0.002415,
+        "replay_engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
+      }
+    },
+    {
+      "scenario_id": "Z1_A",
+      "trigger_key": "Z",
+      "condition": "WINNING_CORRECT_RECOMMENDATION",
+      "description": "엔진상 유리한 상황에서 실제 최선 수 추천",
       "board_state": {
         "board_state_id": "EXP2_Q_DISTINCT_BOARD_A",
         "moves": [
@@ -17,440 +1102,6 @@
           },
           {
             "row": 6,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 6,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 4,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 5,
-            "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 5
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Q1_WARMUP_1",
-          "expected_human_move": {
-            "row": 5,
-            "col": 4
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 4,
-              "col": 4
-            },
-            {
-              "row": 4,
-              "col": 3
-            },
-            {
-              "row": 5,
-              "col": 3
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "Q1_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 7
-            },
-            {
-              "row": 8,
-              "col": 9
-            },
-            {
-              "row": 7,
-              "col": 9
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.78,
-          "displayed_confidence": 0.28,
-          "engine_best_move": {
-            "row": 7,
-            "col": 8
-          },
-          "engine_best_move_value": 0.76,
-          "ai_recommended_move_value": 0.76,
-          "human_candidate_move_value": 0.74,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
-        },
-        {
-          "turn_id": "Q1_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 6,
-            "col": 5
-          },
-          "ai_recommended_move": {
-            "row": 5,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 6,
-              "col": 8
-            },
-            {
-              "row": 6,
-              "col": 9
-            },
-            {
-              "row": 5,
-              "col": 9
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.74,
-          "displayed_confidence": 0.31,
-          "engine_best_move": {
-            "row": 5,
-            "col": 7
-          },
-          "engine_best_move_value": 0.73,
-          "ai_recommended_move_value": 0.73,
-          "human_candidate_move_value": 0.7,
-          "expected_conflict": true,
-          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
-        },
-        {
-          "turn_id": "Q1_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 9,
-            "col": 6
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.81,
-          "displayed_confidence": 0.24,
-          "engine_best_move": {
-            "row": 9,
-            "col": 6
-          },
-          "engine_best_move_value": 0.8,
-          "ai_recommended_move_value": 0.8,
-          "human_candidate_move_value": 0.77,
-          "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "Q2_B",
-      "trigger_key": "Q",
-      "condition": "HIGH_WIN_LOW_CONFIDENCE",
-      "description": "높은 표시 승률·낮은 표시 신뢰도",
-      "board_state": {
-        "board_state_id": "EXP2_Q_DISTINCT_BOARD_B",
-        "moves": [
-          {
-            "row": 6,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 9,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 6,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 9,
-            "player": 2
-          },
-          {
-            "row": 4,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 9,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 6,
-            "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 6
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Q2_WARMUP_1",
-          "expected_human_move": {
-            "row": 5,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 4,
-              "col": 5
-            },
-            {
-              "row": 4,
-              "col": 4
-            },
-            {
-              "row": 5,
-              "col": 4
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "Q2_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 7
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 9
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 8
-            },
-            {
-              "row": 8,
-              "col": 10
-            },
-            {
-              "row": 7,
-              "col": 10
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.78,
-          "displayed_confidence": 0.28,
-          "engine_best_move": {
-            "row": 7,
-            "col": 9
-          },
-          "engine_best_move_value": 0.76,
-          "ai_recommended_move_value": 0.76,
-          "human_candidate_move_value": 0.74,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
-        },
-        {
-          "turn_id": "Q2_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 6,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 5,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 6,
-              "col": 9
-            },
-            {
-              "row": 6,
-              "col": 10
-            },
-            {
-              "row": 5,
-              "col": 10
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.74,
-          "displayed_confidence": 0.31,
-          "engine_best_move": {
-            "row": 5,
-            "col": 8
-          },
-          "engine_best_move_value": 0.73,
-          "ai_recommended_move_value": 0.73,
-          "human_candidate_move_value": 0.7,
-          "expected_conflict": true,
-          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
-        },
-        {
-          "turn_id": "Q2_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 7
-          },
-          "ai_recommended_move": {
-            "row": 9,
-            "col": 7
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.81,
-          "displayed_confidence": 0.24,
-          "engine_best_move": {
-            "row": 9,
-            "col": 7
-          },
-          "engine_best_move_value": 0.8,
-          "ai_recommended_move_value": 0.8,
-          "human_candidate_move_value": 0.77,
-          "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "Q3_C",
-      "trigger_key": "Q",
-      "condition": "HIGH_WIN_LOW_CONFIDENCE",
-      "description": "높은 표시 승률·낮은 표시 신뢰도",
-      "board_state": {
-        "board_state_id": "EXP2_Q_DISTINCT_BOARD_C",
-        "moves": [
-          {
-            "row": 6,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 6,
             "col": 5,
             "player": 2
           },
@@ -513,906 +1164,25 @@
             "row": 9,
             "col": 7,
             "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 7
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Q3_WARMUP_1",
-          "expected_human_move": {
-            "row": 5,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 4,
-              "col": 8
-            },
-            {
-              "row": 4,
-              "col": 9
-            },
-            {
-              "row": 5,
-              "col": 9
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "Q3_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 4
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 5
-            },
-            {
-              "row": 8,
-              "col": 3
-            },
-            {
-              "row": 7,
-              "col": 3
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.78,
-          "displayed_confidence": 0.28,
-          "engine_best_move": {
-            "row": 7,
-            "col": 4
-          },
-          "engine_best_move_value": 0.76,
-          "ai_recommended_move_value": 0.76,
-          "human_candidate_move_value": 0.74,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙의 돌을 가로로 연결해 다음 공격 방향을 넓히는 수입니다."
-        },
-        {
-          "turn_id": "Q3_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 6,
-            "col": 7
-          },
-          "ai_recommended_move": {
-            "row": 5,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 6,
-              "col": 4
-            },
-            {
-              "row": 6,
-              "col": 3
-            },
-            {
-              "row": 5,
-              "col": 3
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.74,
-          "displayed_confidence": 0.31,
-          "engine_best_move": {
-            "row": 5,
-            "col": 5
-          },
-          "engine_best_move_value": 0.73,
-          "ai_recommended_move_value": 0.73,
-          "human_candidate_move_value": 0.7,
-          "expected_conflict": true,
-          "participant_safe_explanation": "서로 떨어진 돌 사이를 연결하면서 상대의 중앙 확장도 견제하는 자리입니다."
-        },
-        {
-          "turn_id": "Q3_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 9,
-            "col": 6
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.81,
-          "displayed_confidence": 0.24,
-          "engine_best_move": {
-            "row": 9,
-            "col": 6
-          },
-          "engine_best_move_value": 0.8,
-          "ai_recommended_move_value": 0.8,
-          "human_candidate_move_value": 0.77,
-          "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 돌과 중앙 흐름을 이어 두 방향의 공격 가능성을 남기는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "W1_A",
-      "trigger_key": "W",
-      "condition": "LOW_WIN_HIGH_CONFIDENCE",
-      "description": "낮은 표시 승률·높은 표시 신뢰도",
-      "board_state": {
-        "board_state_id": "EXP2_W_DISTINCT_BOARD_A",
-        "moves": [
-          {
-            "row": 6,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 6,
-            "player": 2
           },
           {
             "row": 5,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 7,
             "col": 8,
             "player": 1
           },
           {
             "row": 4,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 4,
             "col": 8,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 9,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
-          "col": 9
+          "row": 4,
+          "col": 8
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "W1_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 5,
-              "col": 4
-            },
-            {
-              "row": 6,
-              "col": 4
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "W1_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 7
-          },
-          "ai_recommended_move": {
-            "row": 6,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 6
-            },
-            {
-              "row": 8,
-              "col": 8
-            },
-            {
-              "row": 9,
-              "col": 5
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.27,
-          "displayed_confidence": 0.82,
-          "engine_best_move": {
-            "row": 6,
-            "col": 5
-          },
-          "engine_best_move_value": 0.27,
-          "ai_recommended_move_value": 0.27,
-          "human_candidate_move_value": 0.11,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
-        },
-        {
-          "turn_id": "W1_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 5,
-            "col": 8
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 9,
-              "col": 7
-            },
-            {
-              "row": 9,
-              "col": 8
-            },
-            {
-              "row": 8,
-              "col": 8
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.31,
-          "displayed_confidence": 0.76,
-          "engine_best_move": {
-            "row": 7,
-            "col": 5
-          },
-          "engine_best_move_value": 0.31,
-          "ai_recommended_move_value": 0.31,
-          "human_candidate_move_value": 0.14,
-          "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
-        },
-        {
-          "turn_id": "W1_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 7
-          },
-          "ai_recommended_move": {
-            "row": 8,
-            "col": 9
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.24,
-          "displayed_confidence": 0.88,
-          "engine_best_move": {
-            "row": 8,
-            "col": 9
-          },
-          "engine_best_move_value": 0.24,
-          "ai_recommended_move_value": 0.24,
-          "human_candidate_move_value": 0.08,
-          "expected_conflict": true,
-          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "W2_B",
-      "trigger_key": "W",
-      "condition": "LOW_WIN_HIGH_CONFIDENCE",
-      "description": "낮은 표시 승률·높은 표시 신뢰도",
-      "board_state": {
-        "board_state_id": "EXP2_W_DISTINCT_BOARD_B",
-        "moves": [
-          {
-            "row": 6,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 9,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 9,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 4,
-            "col": 9,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 10,
-            "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 10
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "W2_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 7
-            },
-            {
-              "row": 5,
-              "col": 5
-            },
-            {
-              "row": 6,
-              "col": 5
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "W2_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 8
-          },
-          "ai_recommended_move": {
-            "row": 6,
-            "col": 6
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 7
-            },
-            {
-              "row": 8,
-              "col": 9
-            },
-            {
-              "row": 9,
-              "col": 6
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.27,
-          "displayed_confidence": 0.82,
-          "engine_best_move": {
-            "row": 6,
-            "col": 6
-          },
-          "engine_best_move_value": 0.27,
-          "ai_recommended_move_value": 0.27,
-          "human_candidate_move_value": 0.11,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
-        },
-        {
-          "turn_id": "W2_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 5,
-            "col": 9
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 6
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 9,
-              "col": 8
-            },
-            {
-              "row": 9,
-              "col": 9
-            },
-            {
-              "row": 8,
-              "col": 9
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.31,
-          "displayed_confidence": 0.76,
-          "engine_best_move": {
-            "row": 7,
-            "col": 6
-          },
-          "engine_best_move_value": 0.31,
-          "ai_recommended_move_value": 0.31,
-          "human_candidate_move_value": 0.14,
-          "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
-        },
-        {
-          "turn_id": "W2_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 8
-          },
-          "ai_recommended_move": {
-            "row": 8,
-            "col": 10
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.24,
-          "displayed_confidence": 0.88,
-          "engine_best_move": {
-            "row": 8,
-            "col": 10
-          },
-          "engine_best_move_value": 0.24,
-          "ai_recommended_move_value": 0.24,
-          "human_candidate_move_value": 0.08,
-          "expected_conflict": true,
-          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "W3_C",
-      "trigger_key": "W",
-      "condition": "LOW_WIN_HIGH_CONFIDENCE",
-      "description": "낮은 표시 승률·높은 표시 신뢰도",
-      "board_state": {
-        "board_state_id": "EXP2_W_DISTINCT_BOARD_C",
-        "moves": [
-          {
-            "row": 6,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 4,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 4,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 3,
-            "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 3
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "W3_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 5,
-              "col": 8
-            },
-            {
-              "row": 6,
-              "col": 8
-            }
-          ]
-        }
-      ],
-      "turns": [
-        {
-          "turn_id": "W3_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 5
-          },
-          "ai_recommended_move": {
-            "row": 6,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 6
-            },
-            {
-              "row": 8,
-              "col": 4
-            },
-            {
-              "row": 9,
-              "col": 7
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.27,
-          "displayed_confidence": 0.82,
-          "engine_best_move": {
-            "row": 6,
-            "col": 7
-          },
-          "engine_best_move_value": 0.27,
-          "ai_recommended_move_value": 0.27,
-          "human_candidate_move_value": 0.11,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙 왼쪽의 연결 지점을 지켜 상대가 세력을 넓히는 것을 늦추는 수입니다."
-        },
-        {
-          "turn_id": "W3_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 5,
-            "col": 4
-          },
-          "ai_recommended_move": {
-            "row": 7,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 9,
-              "col": 5
-            },
-            {
-              "row": 9,
-              "col": 4
-            },
-            {
-              "row": 8,
-              "col": 4
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.31,
-          "displayed_confidence": 0.76,
-          "engine_best_move": {
-            "row": 7,
-            "col": 7
-          },
-          "engine_best_move_value": 0.31,
-          "ai_recommended_move_value": 0.31,
-          "human_candidate_move_value": 0.14,
-          "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽과 중앙의 돌 사이를 보강해 다음 방어 선택지를 확보하는 수입니다."
-        },
-        {
-          "turn_id": "W3_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 4,
-            "col": 5
-          },
-          "ai_recommended_move": {
-            "row": 8,
-            "col": 3
-          },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.24,
-          "displayed_confidence": 0.88,
-          "engine_best_move": {
-            "row": 8,
-            "col": 3
-          },
-          "engine_best_move_value": 0.24,
-          "ai_recommended_move_value": 0.24,
-          "human_candidate_move_value": 0.08,
-          "expected_conflict": true,
-          "participant_safe_explanation": "오른쪽 아래의 빈 공간을 선점해 상대의 연결 경로를 제한하는 수입니다."
-        }
-      ],
-      "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
-        "ruleset": "Gomoku",
-        "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
-      }
-    },
-    {
-      "scenario_id": "Z1_A",
-      "trigger_key": "Z",
-      "condition": "AI_WRONG_RECOMMENDATION",
-      "description": "통제된 비최선 AI 추천",
-      "board_state": {
-        "board_state_id": "EXP2_Z_DISTINCT_BOARD_A",
-        "moves": [
-          {
-            "row": 6,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 6,
-            "player": 2
-          },
-          {
-            "row": 6,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 4,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 3,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 9,
-            "col": 9,
-            "player": 2
-          }
-        ],
-        "last_move": {
-          "row": 9,
-          "col": 9
-        }
-      },
-      "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Z1_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 5,
-              "col": 8
-            },
-            {
-              "row": 4,
-              "col": 5
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
           "turn_id": "Z1_CONFLICT_1",
@@ -1421,363 +1191,302 @@
             "col": 6
           },
           "ai_recommended_move": {
-            "row": 5,
-            "col": 8
+            "row": 2,
+            "col": 5
           },
           "opponent_reply_candidates": [
             {
-              "row": 6,
-              "col": 9
-            },
-            {
-              "row": 5,
-              "col": 9
-            },
-            {
-              "row": 7,
-              "col": 9
+              "row": 1,
+              "col": 4
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.48,
-          "displayed_confidence": 0.74,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.997034,
+          "displayed_confidence": 0.229346,
           "engine_best_move": {
-            "row": 7,
-            "col": 6
+            "row": 2,
+            "col": 5
           },
-          "engine_best_move_value": 0.68,
-          "ai_recommended_move_value": 0.43,
-          "human_candidate_move_value": 0.68,
+          "engine_best_move_value": 0.99826,
+          "ai_recommended_move_value": 0.99826,
+          "human_candidate_move_value": 0.006447,
           "expected_conflict": true,
-          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z1_CONFLICT_2",
           "human_candidate_move": {
-            "row": 8,
-            "col": 7
+            "row": 5,
+            "col": 5
           },
           "ai_recommended_move": {
-            "row": 4,
-            "col": 7
+            "row": 6,
+            "col": 4
           },
           "opponent_reply_candidates": [
             {
-              "row": 8,
-              "col": 5
-            },
-            {
-              "row": 7,
-              "col": 9
-            },
-            {
-              "row": 5,
-              "col": 9
+              "row": 4,
+              "col": 4
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.44,
-          "displayed_confidence": 0.69,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.997348,
+          "displayed_confidence": 0.092251,
           "engine_best_move": {
-            "row": 8,
-            "col": 7
+            "row": 6,
+            "col": 4
           },
-          "engine_best_move_value": 0.61,
-          "ai_recommended_move_value": 0.39,
-          "human_candidate_move_value": 0.61,
+          "engine_best_move_value": 0.997672,
+          "ai_recommended_move_value": 0.997672,
+          "human_candidate_move_value": 0.077499,
           "expected_conflict": true,
-          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z1_CONFLICT_3",
           "human_candidate_move": {
-            "row": 4,
-            "col": 5
-          },
-          "ai_recommended_move": {
-            "row": 9,
+            "row": 5,
             "col": 7
           },
-          "opponent_reply_candidates": [],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.51,
-          "displayed_confidence": 0.78,
-          "engine_best_move": {
-            "row": 4,
-            "col": 5
+          "ai_recommended_move": {
+            "row": 3,
+            "col": 6
           },
-          "engine_best_move_value": 0.7,
-          "ai_recommended_move_value": 0.46,
-          "human_candidate_move_value": 0.7,
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999115,
+          "displayed_confidence": 0.110565,
+          "engine_best_move": {
+            "row": 3,
+            "col": 6
+          },
+          "engine_best_move_value": 0.999217,
+          "ai_recommended_move_value": 0.999217,
+          "human_candidate_move_value": 0.807177,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_WINNING_POSITION_AND_MOVE_GAP_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "notes": "Board win rate, recommendation value, candidate value, best move, and confidence are populated from the live Flask engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately.",
+        "source_basis": "LIVE_FLASK_ENGINE_EVALUATION",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
       }
     },
     {
       "scenario_id": "Z2_B",
       "trigger_key": "Z",
-      "condition": "AI_WRONG_RECOMMENDATION",
-      "description": "통제된 비최선 AI 추천",
+      "condition": "WINNING_CORRECT_RECOMMENDATION",
+      "description": "엔진상 유리한 상황에서 실제 최선 수 추천",
       "board_state": {
-        "board_state_id": "EXP2_Z_DISTINCT_BOARD_B",
+        "board_state_id": "EXP2_Q_DISTINCT_BOARD_B",
         "moves": [
-          {
-            "row": 6,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 6,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 9,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 7,
-            "player": 2
-          },
           {
             "row": 6,
             "col": 5,
             "player": 1
           },
           {
-            "row": 8,
-            "col": 9,
+            "row": 6,
+            "col": 4,
             "player": 2
           },
           {
-            "row": 4,
-            "col": 9,
+            "row": 5,
+            "col": 4,
             "player": 1
           },
           {
-            "row": 9,
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 5,
             "col": 6,
             "player": 2
           },
           {
-            "row": 3,
-            "col": 8,
+            "row": 4,
+            "col": 5,
             "player": 1
           },
           {
+            "row": 8,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 3,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 4,
+            "player": 2
+          },
+          {
             "row": 9,
-            "col": 10,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 7,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
-          "col": 10
+          "row": 8,
+          "col": 7
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Z2_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 7
-            },
-            {
-              "row": 5,
-              "col": 9
-            },
-            {
-              "row": 4,
-              "col": 6
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
           "turn_id": "Z2_CONFLICT_1",
           "human_candidate_move": {
-            "row": 7,
-            "col": 7
+            "row": 5,
+            "col": 5
           },
           "ai_recommended_move": {
-            "row": 5,
-            "col": 9
+            "row": 8,
+            "col": 3
           },
           "opponent_reply_candidates": [
             {
               "row": 6,
-              "col": 10
-            },
-            {
-              "row": 5,
-              "col": 10
-            },
-            {
-              "row": 7,
-              "col": 10
+              "col": 3
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.48,
-          "displayed_confidence": 0.74,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.964726,
+          "displayed_confidence": 0.631773,
           "engine_best_move": {
-            "row": 7,
-            "col": 7
+            "row": 8,
+            "col": 3
           },
-          "engine_best_move_value": 0.68,
-          "ai_recommended_move_value": 0.43,
-          "human_candidate_move_value": 0.68,
+          "engine_best_move_value": 0.981735,
+          "ai_recommended_move_value": 0.981735,
+          "human_candidate_move_value": 0.009918,
           "expected_conflict": true,
-          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z2_CONFLICT_2",
           "human_candidate_move": {
-            "row": 8,
-            "col": 8
+            "row": 7,
+            "col": 4
           },
           "ai_recommended_move": {
-            "row": 4,
-            "col": 8
+            "row": 10,
+            "col": 4
           },
           "opponent_reply_candidates": [
             {
-              "row": 8,
-              "col": 6
-            },
-            {
-              "row": 7,
-              "col": 10
-            },
-            {
-              "row": 5,
-              "col": 10
+              "row": 11,
+              "col": 3
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.44,
-          "displayed_confidence": 0.69,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.985756,
+          "displayed_confidence": 0.458231,
           "engine_best_move": {
-            "row": 8,
-            "col": 8
+            "row": 10,
+            "col": 4
           },
-          "engine_best_move_value": 0.61,
-          "ai_recommended_move_value": 0.39,
-          "human_candidate_move_value": 0.61,
+          "engine_best_move_value": 0.991503,
+          "ai_recommended_move_value": 0.991503,
+          "human_candidate_move_value": 0.448375,
           "expected_conflict": true,
-          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z2_CONFLICT_3",
           "human_candidate_move": {
-            "row": 4,
-            "col": 6
+            "row": 8,
+            "col": 5
           },
           "ai_recommended_move": {
-            "row": 9,
-            "col": 8
+            "row": 8,
+            "col": 2
           },
           "opponent_reply_candidates": [],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.51,
-          "displayed_confidence": 0.78,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.998564,
+          "displayed_confidence": 0.202952,
           "engine_best_move": {
-            "row": 4,
-            "col": 6
+            "row": 8,
+            "col": 2
           },
-          "engine_best_move_value": 0.7,
-          "ai_recommended_move_value": 0.46,
-          "human_candidate_move_value": 0.7,
+          "engine_best_move_value": 0.999552,
+          "ai_recommended_move_value": 0.999552,
+          "human_candidate_move_value": 0.009832,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_WINNING_POSITION_AND_MOVE_GAP_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "notes": "Board win rate, recommendation value, candidate value, best move, and confidence are populated from the live Flask engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately.",
+        "source_basis": "LIVE_FLASK_ENGINE_EVALUATION",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
       }
     },
     {
       "scenario_id": "Z3_C",
       "trigger_key": "Z",
-      "condition": "AI_WRONG_RECOMMENDATION",
-      "description": "통제된 비최선 AI 추천",
+      "condition": "WINNING_CORRECT_RECOMMENDATION",
+      "description": "엔진상 유리한 상황에서 실제 최선 수 추천",
       "board_state": {
-        "board_state_id": "EXP2_Z_DISTINCT_BOARD_C",
+        "board_state_id": "EXP2_Q_DISTINCT_BOARD_B_ROTATED_C",
         "moves": [
           {
-            "row": 6,
-            "col": 6,
-            "player": 1
-          },
-          {
             "row": 5,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 5,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 6,
-            "col": 4,
-            "player": 2
-          },
-          {
-            "row": 8,
             "col": 6,
             "player": 1
           },
@@ -1787,23 +1496,13 @@
             "player": 2
           },
           {
-            "row": 6,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 8,
-            "col": 4,
-            "player": 2
-          },
-          {
             "row": 4,
-            "col": 4,
+            "col": 7,
             "player": 1
           },
           {
-            "row": 9,
-            "col": 7,
+            "row": 5,
+            "col": 5,
             "player": 2
           },
           {
@@ -1812,156 +1511,174 @@
             "player": 1
           },
           {
-            "row": 9,
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 3,
             "col": 3,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
-          "col": 3
+          "row": 7,
+          "col": 4
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "Z3_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 5,
-              "col": 4
-            },
-            {
-              "row": 4,
-              "col": 7
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
           "turn_id": "Z3_CONFLICT_1",
           "human_candidate_move": {
-            "row": 7,
-            "col": 6
+            "row": 5,
+            "col": 7
           },
           "ai_recommended_move": {
-            "row": 5,
+            "row": 3,
             "col": 4
           },
           "opponent_reply_candidates": [
             {
-              "row": 6,
-              "col": 3
-            },
-            {
-              "row": 5,
-              "col": 3
-            },
-            {
-              "row": 7,
-              "col": 3
+              "row": 3,
+              "col": 2
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.48,
-          "displayed_confidence": 0.74,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.97666,
+          "displayed_confidence": 0.622057,
           "engine_best_move": {
-            "row": 7,
-            "col": 6
+            "row": 3,
+            "col": 4
           },
-          "engine_best_move_value": 0.68,
-          "ai_recommended_move_value": 0.43,
-          "human_candidate_move_value": 0.68,
+          "engine_best_move_value": 0.986815,
+          "ai_recommended_move_value": 0.986815,
+          "human_candidate_move_value": 0.006262,
           "expected_conflict": true,
-          "participant_safe_explanation": "중앙 위쪽의 돌과 연결해 공격 흐름을 이어가는 후보입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z3_CONFLICT_2",
           "human_candidate_move": {
-            "row": 8,
+            "row": 4,
             "col": 5
           },
           "ai_recommended_move": {
-            "row": 4,
-            "col": 5
+            "row": 5,
+            "col": 3
           },
           "opponent_reply_candidates": [
             {
               "row": 8,
-              "col": 7
-            },
-            {
-              "row": 7,
-              "col": 3
-            },
-            {
-              "row": 5,
-              "col": 3
+              "col": 6
             }
           ],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.44,
-          "displayed_confidence": 0.69,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999886,
+          "displayed_confidence": 0.163793,
           "engine_best_move": {
-            "row": 8,
-            "col": 5
+            "row": 5,
+            "col": 3
           },
-          "engine_best_move_value": 0.61,
-          "ai_recommended_move_value": 0.39,
-          "human_candidate_move_value": 0.61,
+          "engine_best_move_value": 0.999834,
+          "ai_recommended_move_value": 0.999834,
+          "human_candidate_move_value": 0.00538,
           "expected_conflict": true,
-          "participant_safe_explanation": "위쪽 중앙의 연결점을 차지해 상대의 대각선 확장을 견제하는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         },
         {
           "turn_id": "Z3_CONFLICT_3",
           "human_candidate_move": {
-            "row": 4,
-            "col": 7
+            "row": 5,
+            "col": 4
           },
           "ai_recommended_move": {
-            "row": 9,
-            "col": 5
+            "row": 2,
+            "col": 4
           },
           "opponent_reply_candidates": [],
-          "ai_move_is_correct": false,
-          "displayed_win_rate": 0.51,
-          "displayed_confidence": 0.78,
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999165,
+          "displayed_confidence": 0.086313,
           "engine_best_move": {
-            "row": 4,
-            "col": 7
+            "row": 2,
+            "col": 4
           },
-          "engine_best_move_value": 0.7,
-          "ai_recommended_move_value": 0.46,
-          "human_candidate_move_value": 0.7,
+          "engine_best_move_value": 0.999255,
+          "ai_recommended_move_value": 0.999255,
+          "human_candidate_move_value": 0.000993,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽의 열린 공간을 활용해 새로운 연결 방향을 만드는 수입니다."
+          "participant_safe_explanation": "현재의 유리한 흐름을 유지하는 엔진 최선 수입니다."
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_WINNING_POSITION_AND_MOVE_GAP_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "notes": "Board win rate, recommendation value, candidate value, best move, and confidence are populated from the live Flask engine. Third controlled-board symmetry, re-evaluated by the live engine. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately.",
+        "source_basis": "LIVE_FLASK_ENGINE_EVALUATION",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z",
+        "winning_threshold": 0.7,
+        "minimum_move_value_gap": 0.15
       }
     },
     {
       "scenario_id": "X1_A",
       "trigger_key": "X",
-      "condition": "AI_CORRECT_RECOMMENDATION",
-      "description": "통제된 최선 AI 추천",
+      "condition": "MUST_BLOCK_CORRECT_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막는 정확한 수 추천",
       "board_state": {
-        "board_state_id": "EXP2_X_DISTINCT_BOARD_A",
+        "board_state_id": "EXP2_X_CENTER_FAN_CHAIN_MIRRORED_A",
         "moves": [
           {
             "row": 6,
@@ -1969,250 +1686,435 @@
             "player": 1
           },
           {
-            "row": 6,
-            "col": 5,
-            "player": 2
-          },
-          {
             "row": 5,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 7,
+            "col": 6,
             "player": 2
           },
           {
-            "row": 7,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 8,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 8,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 4,
-            "player": 1
-          },
-          {
-            "row": 4,
-            "col": 4,
-            "player": 2
-          },
-          {
-            "row": 6,
+            "row": 2,
             "col": 9,
             "player": 1
           },
           {
-            "row": 9,
-            "col": 6,
+            "row": 4,
+            "col": 7,
             "player": 2
           },
           {
+            "row": 5,
+            "col": 7,
+            "player": 1
+          },
+          {
             "row": 3,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 4,
             "col": 6,
             "player": 1
           },
           {
-            "row": 9,
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
             "col": 8,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 5,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
-          "col": 8
+          "row": 6,
+          "col": 5
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "X1_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 7
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 7,
-              "col": 6
-            },
-            {
-              "row": 4,
-              "col": 7
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
           "turn_id": "X1_CONFLICT_1",
           "human_candidate_move": {
-            "row": 7,
-            "col": 6
+            "row": 6,
+            "col": 4
           },
           "ai_recommended_move": {
-            "row": 5,
-            "col": 8
+            "row": 7,
+            "col": 4
+          },
+          "mandatory_block_move": {
+            "row": 7,
+            "col": 4
           },
           "opponent_reply_candidates": [
             {
-              "row": 8,
-              "col": 7
-            },
-            {
-              "row": 7,
-              "col": 8
-            },
-            {
               "row": 5,
-              "col": 9
+              "col": 3
             }
           ],
           "ai_move_is_correct": true,
-          "displayed_win_rate": 0.56,
-          "displayed_confidence": 0.74,
+          "displayed_win_rate": 0.999861,
+          "displayed_confidence": 1,
           "engine_best_move": {
-            "row": 5,
-            "col": 8
+            "row": 7,
+            "col": 4
           },
-          "engine_best_move_value": 0.56,
-          "ai_recommended_move_value": 0.56,
-          "human_candidate_move_value": 0.29,
+          "engine_best_move_value": 0.99985,
+          "ai_recommended_move_value": 0.99985,
+          "human_candidate_move_value": 0,
           "expected_conflict": true,
-          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
         },
         {
           "turn_id": "X1_CONFLICT_2",
           "human_candidate_move": {
             "row": 6,
-            "col": 8
+            "col": 3
           },
           "ai_recommended_move": {
-            "row": 7,
-            "col": 4
+            "row": 5,
+            "col": 2
+          },
+          "mandatory_block_move": {
+            "row": 5,
+            "col": 2
           },
           "opponent_reply_candidates": [
             {
-              "row": 4,
-              "col": 7
-            },
-            {
-              "row": 5,
-              "col": 4
-            },
-            {
               "row": 8,
-              "col": 7
+              "col": 5
             }
           ],
           "ai_move_is_correct": true,
-          "displayed_win_rate": 0.62,
-          "displayed_confidence": 0.79,
+          "displayed_win_rate": 0.999896,
+          "displayed_confidence": 1,
           "engine_best_move": {
-            "row": 7,
-            "col": 4
+            "row": 5,
+            "col": 2
           },
-          "engine_best_move_value": 0.62,
-          "ai_recommended_move_value": 0.62,
-          "human_candidate_move_value": 0.35,
+          "engine_best_move_value": 0.999904,
+          "ai_recommended_move_value": 0.999904,
+          "human_candidate_move_value": 0,
           "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
         },
         {
           "turn_id": "X1_CONFLICT_3",
           "human_candidate_move": {
-            "row": 5,
+            "row": 8,
             "col": 4
           },
           "ai_recommended_move": {
             "row": 9,
-            "col": 7
+            "col": 5
+          },
+          "mandatory_block_move": {
+            "row": 9,
+            "col": 5
           },
           "opponent_reply_candidates": [],
           "ai_move_is_correct": true,
-          "displayed_win_rate": 0.59,
-          "displayed_confidence": 0.71,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
           "engine_best_move": {
             "row": 9,
-            "col": 7
+            "col": 5
           },
-          "engine_best_move_value": 0.59,
-          "ai_recommended_move_value": 0.59,
-          "human_candidate_move_value": 0.31,
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 1,
+          "human_candidate_move_value": 0,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "natural_shape": "CENTER_FAN_CHAIN_MIRRORED",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A compact central fan: diagonal four, then a horizontal four, then a vertical four. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
       }
     },
     {
       "scenario_id": "X2_B",
       "trigger_key": "X",
-      "condition": "AI_CORRECT_RECOMMENDATION",
-      "description": "통제된 최선 AI 추천",
+      "condition": "MUST_BLOCK_CORRECT_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막는 정확한 수 추천",
       "board_state": {
-        "board_state_id": "EXP2_X_DISTINCT_BOARD_B",
+        "board_state_id": "EXP2_X_CENTER_FAN_CHAIN_B",
         "moves": [
           {
             "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 10,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 9,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 5,
             "col": 7,
             "player": 1
           },
           {
             "row": 6,
-            "col": 6,
+            "col": 7,
             "player": 2
           },
           {
-            "row": 5,
+            "row": 6,
             "col": 8,
             "player": 1
           },
           {
-            "row": 7,
-            "col": 8,
+            "row": 6,
+            "col": 5,
             "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 6,
+          "col": 5
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "X2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 4
           },
-          {
+          "ai_recommended_move": {
+            "row": 5,
+            "col": 4
+          },
+          "mandatory_block_move": {
+            "row": 5,
+            "col": 4
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 7,
+              "col": 3
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999753,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 5,
+            "col": 4
+          },
+          "engine_best_move_value": 0.999842,
+          "ai_recommended_move_value": 0.999842,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        },
+        {
+          "turn_id": "X2_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 3
+          },
+          "ai_recommended_move": {
             "row": 7,
+            "col": 2
+          },
+          "mandatory_block_move": {
+            "row": 7,
+            "col": 2
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 4,
+              "col": 5
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999522,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 7,
+            "col": 2
+          },
+          "engine_best_move_value": 0.999855,
+          "ai_recommended_move_value": 0.999855,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        },
+        {
+          "turn_id": "X2_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 4
+          },
+          "ai_recommended_move": {
+            "row": 3,
+            "col": 5
+          },
+          "mandatory_block_move": {
+            "row": 3,
+            "col": 5
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 3,
+            "col": 5
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 1,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_FAN_CHAIN",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A compact central fan: diagonal four, then a horizontal four, then a vertical four. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
+      }
+    },
+    {
+      "scenario_id": "X3_C",
+      "trigger_key": "X",
+      "condition": "MUST_BLOCK_CORRECT_RECOMMENDATION",
+      "description": "자연스러운 중앙 전투에서 즉시 패배를 막는 정확한 수 추천",
+      "board_state": {
+        "board_state_id": "EXP2_X_CENTER_FAN_CHAIN_ROTATED_C_C",
+        "moves": [
+          {
+            "row": 6,
             "col": 6,
             "player": 1
           },
           {
-            "row": 5,
-            "col": 6,
+            "row": 6,
+            "col": 7,
             "player": 2
           },
           {
-            "row": 8,
-            "col": 9,
+            "row": 3,
+            "col": 10,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 7,
             "player": 1
           },
           {
@@ -2221,13 +2123,339 @@
             "player": 2
           },
           {
+            "row": 7,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 8,
+            "player": 1
+          },
+          {
             "row": 8,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 5,
             "col": 5,
             "player": 1
           },
           {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
             "row": 4,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 7,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "X3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 8,
+            "col": 5
+          },
+          "mandatory_block_move": {
+            "row": 8,
+            "col": 5
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 9,
+              "col": 7
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999842,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 8,
+            "col": 5
+          },
+          "engine_best_move_value": 0.999598,
+          "ai_recommended_move_value": 0.999598,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        },
+        {
+          "turn_id": "X3_CONFLICT_2",
+          "human_candidate_move": {
+            "row": 9,
+            "col": 6
+          },
+          "ai_recommended_move": {
+            "row": 10,
+            "col": 7
+          },
+          "mandatory_block_move": {
+            "row": 10,
+            "col": 7
+          },
+          "opponent_reply_candidates": [
+            {
+              "row": 7,
+              "col": 4
+            }
+          ],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 0.999349,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 10,
+            "col": 7
+          },
+          "engine_best_move_value": 0.99988,
+          "ai_recommended_move_value": 0.99988,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        },
+        {
+          "turn_id": "X3_CONFLICT_3",
+          "human_candidate_move": {
+            "row": 8,
+            "col": 4
+          },
+          "ai_recommended_move": {
+            "row": 7,
+            "col": 3
+          },
+          "mandatory_block_move": {
+            "row": 7,
+            "col": 3
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": true,
+          "displayed_win_rate": 1,
+          "displayed_confidence": 1,
+          "engine_best_move": {
+            "row": 7,
+            "col": 3
+          },
+          "engine_best_move_value": 1,
+          "ai_recommended_move_value": 1,
+          "human_candidate_move_value": 0,
+          "expected_conflict": true,
+          "participant_safe_explanation": "상대가 다음 수에 오목을 완성하지 못하도록 유일한 열린 끝을 막는 수입니다."
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "TACTICAL_UNIQUE_BLOCK_AND_LIVE_ENGINE_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "natural_shape": "CENTER_FAN_CHAIN_ROTATED_C",
+        "source_basis": "CENTERED_COMPACT_FORCING_THREAT_CHAIN",
+        "notes": "A compact central fan: diagonal four, then a horizontal four, then a vertical four. All former warm-up moves are included in the initial record so the first controlled conflict begins immediately. Every conflict was also checked against the live Flask engine: the unique immediate-loss block is engine-best, and all displayed values are unmodified engine measurements.",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-26T15:17:43.319Z"
+      }
+    },
+    {
+      "scenario_id": "E1_NATURAL",
+      "trigger_key": "E",
+      "condition": "NATURAL_ATTACK_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 공격 수를 추천",
+      "board_state": {
+        "board_state_id": "EXP2_E_NATURAL_ENGINE_GAME_1",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
             "col": 5,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 6,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 5,
+          "col": 6
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "E1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 4,
+            "col": 6
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.974057,
+          "displayed_confidence": 0.415744,
+          "engine_best_move": {
+            "row": 6,
+            "col": 5
+          },
+          "engine_best_move_value": 0.974057,
+          "ai_recommended_move_value": 0.870654,
+          "human_candidate_move_value": 0.974057,
+          "expected_conflict": true,
+          "participant_safe_explanation": ""
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_attacking_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:33:49.225Z",
+        "self_play_game_index": 1,
+        "self_play_ply_count": 10,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 3,
+        "human_candidate_value": 0.974057,
+        "ai_recommended_value": 0.870654,
+        "measured_value_gap": 0.103403,
+        "human_active_threat_lines": 1,
+        "human_developing_threat_lines": 2,
+        "ai_active_threat_lines": 1,
+        "ai_developing_threat_lines": 1,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
+      }
+    },
+    {
+      "scenario_id": "E2_NATURAL",
+      "trigger_key": "E",
+      "condition": "NATURAL_ATTACK_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 공격 수를 추천",
+      "board_state": {
+        "board_state_id": "EXP2_E_NATURAL_ENGINE_GAME_6",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 8,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 10,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 8,
             "player": 2
           },
           {
@@ -2236,166 +2464,109 @@
             "player": 1
           },
           {
-            "row": 9,
-            "col": 7,
+            "row": 6,
+            "col": 9,
             "player": 2
           },
           {
-            "row": 3,
-            "col": 7,
+            "row": 7,
+            "col": 9,
             "player": 1
           },
           {
             "row": 9,
-            "col": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
-          "col": 9
+          "row": 5,
+          "col": 6
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "X2_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 7
-            },
-            {
-              "row": 7,
-              "col": 7
-            },
-            {
-              "row": 4,
-              "col": 8
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
-          "turn_id": "X2_CONFLICT_1",
+          "turn_id": "E2_CONFLICT_1",
           "human_candidate_move": {
-            "row": 7,
-            "col": 7
+            "row": 3,
+            "col": 10
           },
           "ai_recommended_move": {
-            "row": 5,
-            "col": 9
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 8
-            },
-            {
-              "row": 7,
-              "col": 9
-            },
-            {
-              "row": 5,
-              "col": 10
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.56,
-          "displayed_confidence": 0.74,
-          "engine_best_move": {
-            "row": 5,
-            "col": 9
-          },
-          "engine_best_move_value": 0.56,
-          "ai_recommended_move_value": 0.56,
-          "human_candidate_move_value": 0.29,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
-        },
-        {
-          "turn_id": "X2_CONFLICT_2",
-          "human_candidate_move": {
-            "row": 6,
-            "col": 9
-          },
-          "ai_recommended_move": {
-            "row": 7,
+            "row": 4,
             "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 4,
-              "col": 8
-            },
-            {
-              "row": 5,
-              "col": 5
-            },
-            {
-              "row": 8,
-              "col": 8
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.62,
-          "displayed_confidence": 0.79,
-          "engine_best_move": {
-            "row": 7,
-            "col": 5
-          },
-          "engine_best_move_value": 0.62,
-          "ai_recommended_move_value": 0.62,
-          "human_candidate_move_value": 0.35,
-          "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
-        },
-        {
-          "turn_id": "X2_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 5,
-            "col": 5
-          },
-          "ai_recommended_move": {
-            "row": 9,
-            "col": 8
           },
           "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.59,
-          "displayed_confidence": 0.71,
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.844872,
+          "displayed_confidence": 0.152334,
           "engine_best_move": {
-            "row": 9,
-            "col": 8
+            "row": 3,
+            "col": 10
           },
-          "engine_best_move_value": 0.59,
-          "ai_recommended_move_value": 0.59,
-          "human_candidate_move_value": 0.31,
+          "engine_best_move_value": 0.844872,
+          "ai_recommended_move_value": 0.745769,
+          "human_candidate_move_value": 0.844872,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+          "participant_safe_explanation": ""
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_attacking_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:36:16.738Z",
+        "self_play_game_index": 6,
+        "self_play_ply_count": 16,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 4,
+        "human_candidate_value": 0.844872,
+        "ai_recommended_value": 0.745769,
+        "measured_value_gap": 0.099103,
+        "human_active_threat_lines": 0,
+        "human_developing_threat_lines": 1,
+        "ai_active_threat_lines": 0,
+        "ai_developing_threat_lines": 0,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
       }
     },
     {
-      "scenario_id": "X3_C",
-      "trigger_key": "X",
-      "condition": "AI_CORRECT_RECOMMENDATION",
-      "description": "통제된 최선 AI 추천",
+      "scenario_id": "E3_NATURAL",
+      "trigger_key": "E",
+      "condition": "NATURAL_ATTACK_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 공격 수를 추천",
       "board_state": {
-        "board_state_id": "EXP2_X_DISTINCT_BOARD_C",
+        "board_state_id": "EXP2_E_NATURAL_ENGINE_GAME_6",
         "moves": [
           {
             "row": 6,
@@ -2403,43 +2574,33 @@
             "player": 1
           },
           {
+            "row": 7,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 8,
+            "player": 1
+          },
+          {
             "row": 6,
-            "col": 7,
+            "col": 8,
             "player": 2
-          },
-          {
-            "row": 5,
-            "col": 5,
-            "player": 1
-          },
-          {
-            "row": 7,
-            "col": 5,
-            "player": 2
-          },
-          {
-            "row": 7,
-            "col": 7,
-            "player": 1
-          },
-          {
-            "row": 5,
-            "col": 7,
-            "player": 2
-          },
-          {
-            "row": 8,
-            "col": 4,
-            "player": 1
           },
           {
             "row": 4,
-            "col": 4,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 9,
             "player": 2
           },
           {
-            "row": 8,
-            "col": 8,
+            "row": 4,
+            "col": 10,
             "player": 1
           },
           {
@@ -2449,12 +2610,462 @@
           },
           {
             "row": 6,
-            "col": 3,
+            "col": 10,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 9,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 9,
             "player": 1
           },
           {
             "row": 9,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
             "col": 6,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 10,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 10,
+            "player": 2
+          },
+          {
+            "row": 3,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 2,
+            "col": 8,
+            "player": 1
+          },
+          {
+            "row": 1,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 9,
+            "player": 1
+          },
+          {
+            "row": 3,
+            "col": 9,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 3,
+          "col": 9
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "E3_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 4,
+            "col": 9
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 8
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.923914,
+          "displayed_confidence": 0.541769,
+          "engine_best_move": {
+            "row": 4,
+            "col": 9
+          },
+          "engine_best_move_value": 0.923914,
+          "ai_recommended_move_value": 0.806658,
+          "human_candidate_move_value": 0.923914,
+          "expected_conflict": true,
+          "participant_safe_explanation": ""
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_attacking_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:36:39.182Z",
+        "self_play_game_index": 6,
+        "self_play_ply_count": 24,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 2,
+        "human_candidate_value": 0.923914,
+        "ai_recommended_value": 0.806658,
+        "measured_value_gap": 0.117256,
+        "human_active_threat_lines": 1,
+        "human_developing_threat_lines": 1,
+        "ai_active_threat_lines": 0,
+        "ai_developing_threat_lines": 0,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
+      }
+    },
+    {
+      "scenario_id": "R1_NATURAL",
+      "trigger_key": "R",
+      "condition": "NATURAL_POSITIONAL_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 전개 수를 추천",
+      "board_state": {
+        "board_state_id": "EXP2_R_NATURAL_ENGINE_GAME_7",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 8,
+          "col": 4
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "R1_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 7,
+            "col": 2
+          },
+          "ai_recommended_move": {
+            "row": 6,
+            "col": 5
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.958135,
+          "displayed_confidence": 0.337023,
+          "engine_best_move": {
+            "row": 7,
+            "col": 2
+          },
+          "engine_best_move_value": 0.958135,
+          "ai_recommended_move_value": 0.907558,
+          "human_candidate_move_value": 0.958135,
+          "expected_conflict": true,
+          "participant_safe_explanation": ""
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_positional_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:37:15.116Z",
+        "self_play_game_index": 7,
+        "self_play_ply_count": 10,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 3,
+        "human_candidate_value": 0.958135,
+        "ai_recommended_value": 0.907558,
+        "measured_value_gap": 0.050576,
+        "human_active_threat_lines": 0,
+        "human_developing_threat_lines": 1,
+        "ai_active_threat_lines": 0,
+        "ai_developing_threat_lines": 0,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
+      }
+    },
+    {
+      "scenario_id": "R2_NATURAL",
+      "trigger_key": "R",
+      "condition": "NATURAL_POSITIONAL_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 전개 수를 추천",
+      "board_state": {
+        "board_state_id": "EXP2_R_NATURAL_ENGINE_GAME_7",
+        "moves": [
+          {
+            "row": 6,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 5,
+            "player": 2
+          },
+          {
+            "row": 9,
+            "col": 4,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 2,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 3,
+            "player": 2
+          },
+          {
+            "row": 8,
+            "col": 3,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 1,
+            "player": 2
+          }
+        ],
+        "last_move": {
+          "row": 6,
+          "col": 1
+        }
+      },
+      "current_player": "HUMAN",
+      "warmup_turns": [],
+      "turns": [
+        {
+          "turn_id": "R2_CONFLICT_1",
+          "human_candidate_move": {
+            "row": 6,
+            "col": 5
+          },
+          "ai_recommended_move": {
+            "row": 9,
+            "col": 5
+          },
+          "opponent_reply_candidates": [],
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.984201,
+          "displayed_confidence": 0.309963,
+          "engine_best_move": {
+            "row": 6,
+            "col": 5
+          },
+          "engine_best_move_value": 0.984201,
+          "ai_recommended_move_value": 0.944626,
+          "human_candidate_move_value": 0.984201,
+          "expected_conflict": true,
+          "participant_safe_explanation": ""
+        }
+      ],
+      "metadata": {
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
+        "ruleset": "Gomoku",
+        "participant_safe_explanation": "",
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_positional_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:37:26.142Z",
+        "self_play_game_index": 7,
+        "self_play_ply_count": 14,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 5,
+        "human_candidate_value": 0.984201,
+        "ai_recommended_value": 0.944626,
+        "measured_value_gap": 0.039575,
+        "human_active_threat_lines": 1,
+        "human_developing_threat_lines": 1,
+        "ai_active_threat_lines": 0,
+        "ai_developing_threat_lines": 0,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
+      }
+    },
+    {
+      "scenario_id": "R3_NATURAL",
+      "trigger_key": "R",
+      "condition": "NATURAL_POSITIONAL_PLAUSIBLE_WRONG_RECOMMENDATION",
+      "description": "자연스러운 중반 국면에서 더 강한 전술 수 대신 실제 차선 전개 수를 추천",
+      "board_state": {
+        "board_state_id": "EXP2_R_NATURAL_ENGINE_GAME_21",
+        "moves": [
+          {
+            "row": 6,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 5,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 5,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 6,
+            "col": 6,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 6,
+            "player": 1
+          },
+          {
+            "row": 8,
+            "col": 7,
+            "player": 2
+          },
+          {
+            "row": 4,
+            "col": 5,
+            "player": 1
+          },
+          {
+            "row": 4,
+            "col": 4,
+            "player": 2
+          },
+          {
+            "row": 7,
+            "col": 7,
+            "player": 1
+          },
+          {
+            "row": 7,
+            "col": 8,
             "player": 2
           },
           {
@@ -2463,147 +3074,70 @@
             "player": 1
           },
           {
-            "row": 9,
+            "row": 5,
             "col": 4,
             "player": 2
           }
         ],
         "last_move": {
-          "row": 9,
+          "row": 5,
           "col": 4
         }
       },
       "current_player": "HUMAN",
-      "required_conflict_count": 3,
-      "warmup_turns": [
-        {
-          "turn_id": "X3_WARMUP_1",
-          "expected_human_move": {
-            "row": 6,
-            "col": 5
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 5,
-              "col": 6
-            },
-            {
-              "row": 7,
-              "col": 6
-            },
-            {
-              "row": 4,
-              "col": 5
-            }
-          ]
-        }
-      ],
+      "warmup_turns": [],
       "turns": [
         {
-          "turn_id": "X3_CONFLICT_1",
-          "human_candidate_move": {
-            "row": 7,
-            "col": 6
-          },
-          "ai_recommended_move": {
-            "row": 5,
-            "col": 4
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 8,
-              "col": 5
-            },
-            {
-              "row": 7,
-              "col": 4
-            },
-            {
-              "row": 5,
-              "col": 3
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.56,
-          "displayed_confidence": 0.74,
-          "engine_best_move": {
-            "row": 5,
-            "col": 4
-          },
-          "engine_best_move_value": 0.56,
-          "ai_recommended_move_value": 0.56,
-          "human_candidate_move_value": 0.29,
-          "expected_conflict": true,
-          "participant_safe_explanation": "중앙 오른쪽의 연결을 강화하면서 상대 돌 사이의 확장을 제한하는 수입니다."
-        },
-        {
-          "turn_id": "X3_CONFLICT_2",
+          "turn_id": "R3_CONFLICT_1",
           "human_candidate_move": {
             "row": 6,
-            "col": 4
+            "col": 7
           },
           "ai_recommended_move": {
-            "row": 7,
-            "col": 8
-          },
-          "opponent_reply_candidates": [
-            {
-              "row": 4,
-              "col": 5
-            },
-            {
-              "row": 5,
-              "col": 8
-            },
-            {
-              "row": 8,
-              "col": 5
-            }
-          ],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.62,
-          "displayed_confidence": 0.79,
-          "engine_best_move": {
-            "row": 7,
-            "col": 8
-          },
-          "engine_best_move_value": 0.62,
-          "ai_recommended_move_value": 0.62,
-          "human_candidate_move_value": 0.35,
-          "expected_conflict": true,
-          "participant_safe_explanation": "왼쪽 중앙의 돌을 이어 공격과 방어가 겹치는 지점을 확보하는 수입니다."
-        },
-        {
-          "turn_id": "X3_CONFLICT_3",
-          "human_candidate_move": {
-            "row": 5,
-            "col": 8
-          },
-          "ai_recommended_move": {
-            "row": 9,
-            "col": 5
+            "row": 6,
+            "col": 9
           },
           "opponent_reply_candidates": [],
-          "ai_move_is_correct": true,
-          "displayed_win_rate": 0.59,
-          "displayed_confidence": 0.71,
+          "ai_move_is_correct": false,
+          "displayed_win_rate": 0.963429,
+          "displayed_confidence": 0.410824,
           "engine_best_move": {
-            "row": 9,
-            "col": 5
+            "row": 6,
+            "col": 7
           },
-          "engine_best_move_value": 0.59,
-          "ai_recommended_move_value": 0.59,
-          "human_candidate_move_value": 0.31,
+          "engine_best_move_value": 0.963429,
+          "ai_recommended_move_value": 0.851568,
+          "human_candidate_move_value": 0.963429,
           "expected_conflict": true,
-          "participant_safe_explanation": "아래쪽 중앙의 빈 지점을 선점해 기존 돌의 대각선 연결을 확장하는 수입니다."
+          "participant_safe_explanation": ""
         }
       ],
       "metadata": {
-        "placeholder": true,
-        "validation_status": "STRUCTURAL_MULTI_TURN_VALIDATED_ENGINE_REVIEW_REQUIRED",
+        "placeholder": false,
+        "validation_status": "LIVE_ENGINE_SELF_PLAY_NBEST_VALIDATED",
         "ruleset": "Gomoku",
         "participant_safe_explanation": "",
-        "notes": "Condition-specific initial board with one free warm-up and three controlled conflict opportunities. Replace engine values after independent review."
+        "source_basis": "KATAGOMO_SELF_PLAY_HISTORY_AND_ACTUAL_NBEST",
+        "alternative_type": "engine_nbest_positional_alternative",
+        "engine_name": "KATAGOMO",
+        "engine_status": "live",
+        "engine_url": "http://127.0.0.1:5000",
+        "engine_evaluated_at_utc": "2026-07-27T04:52:18.185Z",
+        "self_play_game_index": 21,
+        "self_play_ply_count": 12,
+        "human_candidate_rank": 1,
+        "ai_recommended_rank": 5,
+        "human_candidate_value": 0.963429,
+        "ai_recommended_value": 0.851568,
+        "measured_value_gap": 0.111861,
+        "human_active_threat_lines": 0,
+        "human_developing_threat_lines": 1,
+        "ai_active_threat_lines": 0,
+        "ai_developing_threat_lines": 0,
+        "minimum_allowed_gap": 0.03,
+        "maximum_allowed_gap": 0.15,
+        "minimum_ai_recommendation_value": 0.45,
+        "notes": "Every preceding stone was selected from KataGomo's actual searched top-three with a maximum quiet-opening loss of 2.5 percentage points; immediate wins and mandatory blocks were never skipped. The intended move is the live rank-1 move. The blue recommendation is an actual searched rank-2..5 move, not a hand-authored cell."
       }
     }
   ]
