@@ -12,6 +12,12 @@ using UnityEngine.InputSystem;
 
 public class PhantomVirtualTouchToGomoku : MonoBehaviour
 {
+    public enum UiLanguage
+    {
+        Korean = 0,
+        English = 1
+    }
+
     private enum CalibrationCorner
     {
         BottomLeft = 0,
@@ -66,6 +72,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     [Header("Gomoku Board")]
     public UnityGomokuBoard unityBoard;
+
+    [Header("UI Language")]
+    public UiLanguage uiLanguage = UiLanguage.Korean;
 
     [Header("Keyboard Fallback")]
     public KeyCode practiceModeKey = KeyCode.Alpha0;
@@ -313,6 +322,20 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private const int PressSampleCapacity = 64;
     private readonly Vector3[] pressSamplePositions = new Vector3[PressSampleCapacity];
     private readonly float[] pressSampleTimes = new float[PressSampleCapacity];
+    private bool UseEnglishUi => uiLanguage == UiLanguage.English;
+
+    private string Ui(string korean, string english)
+    {
+        return UseEnglishUi ? english : korean;
+    }
+
+    private bool IsAutomaticSessionText(string text)
+    {
+        string value = (text ?? string.Empty).Trim();
+        return string.Equals(value, "자동", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Automatic", StringComparison.OrdinalIgnoreCase);
+    }
 
     private int calibrationIndex;
     private bool centerValidationComplete;
@@ -821,6 +844,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         tipCalibrationRuntime.CalibrationFinished -= OnTipCalibrationFinished;
         tipCalibrationRuntime.CalibrationFinished += OnTipCalibrationFinished;
         tipCalibrationRuntime.Configure(hapticPlugin, tipCalibrationKey, tipResidualCheckKey);
+        tipCalibrationRuntime.SetUseEnglishUi(UseEnglishUi);
         // Exp1 owns F9/F10 so the runtime cannot process the same key twice.
         // F10 is reserved for the manual board XY post correction.
         tipCalibrationRuntime.SetKeyboardShortcutInputEnabled(false);
@@ -837,7 +861,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             {
                 CancelManualBoardCalibration(
                     true,
-                    "F9 팁 calibration을 시작하여 수동 XY 보정을 취소했습니다.");
+                    Ui(
+                        "F9 팁 calibration을 시작하여 수동 XY 보정을 취소했습니다.",
+                        "F9 tip calibration started, so manual XY calibration was cancelled."));
             }
 
             if (tipCalibrationRuntime != null)
@@ -864,7 +890,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (experimentPromptActive)
         {
             SetManualCalibrationStatus(
-                "실험 세션 입력창을 먼저 완료하세요.",
+                Ui(
+                    "실험 세션 입력창을 먼저 완료하세요.",
+                    "Please complete the experiment session prompt first."),
                 7f);
             return;
         }
@@ -872,7 +900,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!IsCalibrated || unityBoard == null || stylusTip == null)
         {
             SetManualCalibrationStatus(
-                "먼저 보드 calibration을 완료하세요.",
+                Ui(
+                    "먼저 보드 calibration을 완료하세요.",
+                    "Complete board calibration first."),
                 7f);
             Debug.LogWarning(
                 "[ManualCalibration][Exp1] A complete board calibration and " +
@@ -883,7 +913,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (IsTipOffsetCalibrationCollecting)
         {
             SetManualCalibrationStatus(
-                "F9 팁 calibration을 먼저 종료하세요.",
+                Ui(
+                    "F9 팁 calibration을 먼저 종료하세요.",
+                    "Finish F9 tip calibration first."),
                 7f);
             return;
         }
@@ -916,7 +948,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             manualCalibrationYAxisWorld.sqrMagnitude < 0.5f)
         {
             SetManualCalibrationStatus(
-                "보드 X/Y 축을 계산할 수 없습니다. calibration을 다시 확인하세요.",
+                Ui(
+                    "보드 X/Y 축을 계산할 수 없습니다. calibration을 다시 확인하세요.",
+                    "Could not calculate the board X/Y axes. Check calibration again."),
                 8f);
             return;
         }
@@ -931,7 +965,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         DisableXaiFeedbackForce();
         ShowManualCalibrationOverlay();
         SetManualCalibrationStatus(
-            "수동 XY 보정 중",
+            Ui(
+                "수동 XY 보정 중",
+                "Manual XY calibration in progress"),
             float.PositiveInfinity);
         Debug.LogWarning(
             "[ManualCalibration][Exp1] F10 manual XY calibration started. " +
@@ -953,7 +989,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         {
             CancelManualBoardCalibration(
                 true,
-                "수동 XY 보정을 취소하고 기존 calibration으로 복원했습니다.");
+                Ui(
+                    "수동 XY 보정을 취소하고 기존 calibration으로 복원했습니다.",
+                    "Manual XY calibration was cancelled and the previous calibration was restored."));
             return;
         }
 
@@ -1069,7 +1107,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
                 System.Globalization.CultureInfo.InvariantCulture) +
             "}");
         SetManualCalibrationStatus(
-            $"저장 완료: 화면 커서 X " +
+            Ui(
+                "저장 완료: 화면 커서 X ",
+                "Saved: screen cursor X ") +
             $"{manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm, " +
             $"Y {manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm",
             12f);
@@ -1284,17 +1324,17 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
         panelImage.raycastTarget = false;
 
-        CreatePromptText(panelRect, "Title", "Exp1 로그 정보 입력", new Vector2(0f, -28f), new Vector2(540f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
-        CreatePromptText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -86f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
-        CreatePromptText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -138f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreatePromptText(panelRect, "Title", Ui("Exp1 로그 정보 입력", "Enter Exp1 Logging Info"), new Vector2(0f, -28f), new Vector2(540f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        CreatePromptText(panelRect, "ParticipantLabel", Ui("피험자 번호", "Participant ID"), new Vector2(-110f, -86f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreatePromptText(panelRect, "SessionLabel", Ui("세션 번호", "Session No."), new Vector2(-110f, -138f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
 
         experimentParticipantInput = CreatePromptInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -86f));
-        experimentSessionInput = CreatePromptInput(panelRect, "SessionInput", "자동", new Vector2(88f, -138f));
+        experimentSessionInput = CreatePromptInput(panelRect, "SessionInput", Ui("자동", "Auto"), new Vector2(88f, -138f));
 
-        CreatePromptText(panelRect, "RunTypeLabel", "진행 유형을 먼저 선택하세요", new Vector2(0f, -190f), new Vector2(540f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
-        Button practice3Button = CreatePromptButton(panelRect, "Practice3Button", "연습게임 (3분)", new Vector2(-190f, -238f), new Vector2(170f, 46f));
-        Button practice10Button = CreatePromptButton(panelRect, "Practice10Button", "연습게임 (10분)", new Vector2(0f, -238f), new Vector2(170f, 46f));
-        Button actualButton = CreatePromptButton(panelRect, "ActualButton", "실제 실험 (7분)", new Vector2(190f, -238f), new Vector2(170f, 46f));
+        CreatePromptText(panelRect, "RunTypeLabel", Ui("진행 유형을 먼저 선택하세요", "Select a run type first"), new Vector2(0f, -190f), new Vector2(540f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button practice3Button = CreatePromptButton(panelRect, "Practice3Button", Ui("연습게임 (3분)", "Practice Game (3 min)"), new Vector2(-190f, -238f), new Vector2(170f, 46f));
+        Button practice10Button = CreatePromptButton(panelRect, "Practice10Button", Ui("연습게임 (10분)", "Practice Game (10 min)"), new Vector2(0f, -238f), new Vector2(170f, 46f));
+        Button actualButton = CreatePromptButton(panelRect, "ActualButton", Ui("실제 실험 (7분)", "Experiment (7 min)"), new Vector2(190f, -238f), new Vector2(170f, 46f));
         practice3Button.onClick.AddListener(() => SelectExperimentRunType(ExperimentRunType.Practice3Minutes));
         practice10Button.onClick.AddListener(() => SelectExperimentRunType(ExperimentRunType.Practice10Minutes));
         actualButton.onClick.AddListener(() => SelectExperimentRunType(ExperimentRunType.Experiment));
@@ -1305,12 +1345,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         experimentPractice10ButtonImage = practice10Button.GetComponent<Image>();
         experimentActualButtonImage = actualButton.GetComponent<Image>();
 
-        experimentStartButton = CreatePromptButton(panelRect, "StartButton", "유형 선택 후 시작", new Vector2(0f, -306f), new Vector2(220f, 46f));
+        experimentStartButton = CreatePromptButton(panelRect, "StartButton", Ui("유형 선택 후 시작", "Start after Selecting Type"), new Vector2(0f, -306f), new Vector2(220f, 46f));
         experimentStartButton.onClick.AddListener(ConfirmExperimentSessionPrompt);
         experimentStartButton.interactable = false;
         experimentStartButtonRect = experimentStartButton.transform as RectTransform;
 
-        CreatePromptText(panelRect, "Hint", "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용", new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        CreatePromptText(panelRect, "Hint", Ui(
+            "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용",
+            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
         UpdateExperimentRunTypeVisuals();
     }
 
@@ -1326,7 +1368,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         string sessionText = experimentSessionInput != null ? experimentSessionInput.text : string.Empty;
         int sessionNo = 0;
         if (!string.IsNullOrWhiteSpace(sessionText) &&
-            !string.Equals(sessionText.Trim(), "자동", StringComparison.OrdinalIgnoreCase) &&
+            !IsAutomaticSessionText(sessionText) &&
             int.TryParse(sessionText.Trim(), out int parsedSessionNo))
         {
             sessionNo = Mathf.Max(1, parsedSessionNo);
@@ -1462,7 +1504,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             experimentStartButton.interactable = true;
             Text label = experimentStartButton.GetComponentInChildren<Text>(true);
             if (label != null)
-                label.text = "시작";
+                label.text = Ui("시작", "Start");
         }
         UpdateExperimentRunTypeVisuals();
     }
@@ -2585,7 +2627,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         titleRect.pivot = new Vector2(0.5f, 1f);
         titleRect.anchoredPosition = new Vector2(0f, -18f);
         titleRect.sizeDelta = new Vector2(-48f, 64f);
-        title.text = "모드 안내 — Exp1\n<size=17><color=#9FC9FF>H 키를 다시 누르면 닫힙니다</color></size>";
+        title.text = Ui(
+            "모드 안내 — Exp1\n<size=17><color=#9FC9FF>H 키를 다시 누르면 닫힙니다</color></size>",
+            "Mode Guide — Exp1\n<size=17><color=#9FC9FF>Press H again to close</color></size>");
 
         Text body = CreateModeGuideText(cardRect, "ModeDescriptions", 22, FontStyle.Normal, TextAnchor.UpperLeft);
         RectTransform bodyRect = body.rectTransform;
@@ -2619,24 +2663,39 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         return text;
     }
 
-    private static string BuildModeGuideText()
+    private string BuildModeGuideText()
     {
-        return
-            "<size=23><b><color=#75D8FF>게임 모드</color></b></size>\n" +
-            "<b>0  Practice</b>  — 햅틱 피드백 없이 자유롭게 연습\n" +
-            "<b>1  Manual</b>  — AI의 물리적 개입 없이 직접 착수\n" +
-            "<b>2  Conflict None</b>  — AI/사용자 의도 비교, 충돌 힘은 제공하지 않음\n" +
-            "<b>3  Conflict Repulsive</b>  — 충돌 시 AI 추천점에서 밀어내는 힘 제공\n" +
-            "<b>4  Conflict Attractive</b>  — 충돌 시 AI 추천점으로 끌어당기는 힘 제공\n" +
-            "<b>F11  Force Test</b>  — Attractive/Repulsive 힘 크기 시험 모드\n\n" +
-            "<size=23><b><color=#FFD477>Force Test 조작</color></b></size>\n" +
-            "<b>A</b> Attractive   <b>R</b> Repulsive   <b>1–7</b> 최대 힘 선택   <b>Z</b> 불편감 기록\n\n" +
-            "<size=23><b><color=#9FE3B1>공통 조작</color></b></size>\n" +
-            "<b>C</b> 5점 Calibration 재시작   <b>T</b> 스타일러스 버튼 착수 토글   <b>S</b> 그림자 토글   <b>N</b> 새 게임\n" +
-            "<b>Undo</b> AI 응답 전 직전 사용자 수만 취소 — 터치·장치 오류 수정 전용\n" +
-            "<b>E</b> XAI 정보 토글   <b>X</b> 신뢰도 수치 토글   <b>M</b> Confidence 힘 매핑 / Static 3.0 N 토글\n" +
-            "<b>V</b> Force Field 토글   <b>F</b> Force 출력창 토글   <b>H</b> 이 안내창 토글\n" +
-            "<size=16><color=#AAB7CC>개발자 Calibration: F5 공용 best 저장 · F6 공용 best 불러오기 · F9 팁 보정 · F10 수동 XY 보정</color></size>";
+        return UseEnglishUi
+            ? "<size=23><b><color=#75D8FF>Game Modes</color></b></size>\n" +
+              "<b>0  Practice</b>  — practice freely without haptic feedback\n" +
+              "<b>1  Manual</b>  — place stones directly without physical AI intervention\n" +
+              "<b>2  Conflict None</b>  — compare AI/user intent; no conflict force is provided\n" +
+              "<b>3  Conflict Repulsive</b>  — on conflict, push away from the AI recommendation\n" +
+              "<b>4  Conflict Attractive</b>  — on conflict, pull toward the AI recommendation\n" +
+              "<b>F11  Force Test</b>  — test Attractive/Repulsive force magnitudes\n\n" +
+              "<size=23><b><color=#FFD477>Force Test Controls</color></b></size>\n" +
+              "<b>A</b> Attractive   <b>R</b> Repulsive   <b>1–7</b> max force   <b>Z</b> log discomfort\n\n" +
+              "<size=23><b><color=#9FE3B1>Common Controls</color></b></size>\n" +
+              "<b>C</b> restart 5-point calibration   <b>T</b> toggle stylus-button placement   <b>S</b> toggle shadow   <b>N</b> new game\n" +
+              "<b>Undo</b> undo only the latest user move before the AI responds — for touch/device error correction\n" +
+              "<b>E</b> toggle XAI info   <b>X</b> toggle confidence value   <b>M</b> toggle confidence force mapping / static 3.0 N\n" +
+              "<b>V</b> toggle Force Field   <b>F</b> toggle Force output   <b>H</b> toggle this guide\n" +
+              "<size=16><color=#AAB7CC>Developer Calibration: F5 save shared best · F6 load shared best · F9 tip calibration · F10 manual XY calibration</color></size>"
+            : "<size=23><b><color=#75D8FF>게임 모드</color></b></size>\n" +
+              "<b>0  Practice</b>  — 햅틱 피드백 없이 자유롭게 연습\n" +
+              "<b>1  Manual</b>  — AI의 물리적 개입 없이 직접 착수\n" +
+              "<b>2  Conflict None</b>  — AI/사용자 의도 비교, 충돌 힘은 제공하지 않음\n" +
+              "<b>3  Conflict Repulsive</b>  — 충돌 시 AI 추천점에서 밀어내는 힘 제공\n" +
+              "<b>4  Conflict Attractive</b>  — 충돌 시 AI 추천점으로 끌어당기는 힘 제공\n" +
+              "<b>F11  Force Test</b>  — Attractive/Repulsive 힘 크기 시험 모드\n\n" +
+              "<size=23><b><color=#FFD477>Force Test 조작</color></b></size>\n" +
+              "<b>A</b> Attractive   <b>R</b> Repulsive   <b>1–7</b> 최대 힘 선택   <b>Z</b> 불편감 기록\n\n" +
+              "<size=23><b><color=#9FE3B1>공통 조작</color></b></size>\n" +
+              "<b>C</b> 5점 Calibration 재시작   <b>T</b> 스타일러스 버튼 착수 토글   <b>S</b> 그림자 토글   <b>N</b> 새 게임\n" +
+              "<b>Undo</b> AI 응답 전 직전 사용자 수만 취소 — 터치·장치 오류 수정 전용\n" +
+              "<b>E</b> XAI 정보 토글   <b>X</b> 신뢰도 수치 토글   <b>M</b> Confidence 힘 매핑 / Static 3.0 N 토글\n" +
+              "<b>V</b> Force Field 토글   <b>F</b> Force 출력창 토글   <b>H</b> 이 안내창 토글\n" +
+              "<size=16><color=#AAB7CC>개발자 Calibration: F5 공용 best 저장 · F6 공용 best 불러오기 · F9 팁 보정 · F10 수동 XY 보정</color></size>";
     }
 
     private void EnsureScreenControlButtons()
@@ -3440,9 +3499,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         assistSuggestionRequesting = false;
         ClearSharedXaiState(true, true);
         unityBoard.EndGameAsTimeout(
-            "TIMEOUT\n" +
-            Mathf.RoundToInt(GetGameTimeLimitSeconds() / 60f) +
-            "분 제한시간 초과");
+            Ui(
+                "TIMEOUT\n" +
+                Mathf.RoundToInt(GetGameTimeLimitSeconds() / 60f) +
+                "분 제한시간 초과",
+                "TIMEOUT\n" +
+                Mathf.RoundToInt(GetGameTimeLimitSeconds() / 60f) +
+                "-minute time limit exceeded"));
 
         string payload =
             "{\"result\":\"timeout\"" +
@@ -4453,25 +4516,27 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             float driverMagnitude = NewtonsToConstantForceMagnitude(commandedNewtons);
             string directionLabel = forceTestDirection == ForceTestDirection.Attractive ? "Attractive" : "Block (Repulsive)";
             string targetLabel = forceTestDirection == ForceTestDirection.Attractive
-                ? "AI 추천: (" + forceTestAiCell.y + ", " + forceTestAiCell.x + ") · 착수 목표: (" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ") 보드 끝"
-                : "Block 착수 목표: (" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ")";
+                ? Ui("AI 추천: ", "AI recommendation: ") + "(" + forceTestAiCell.y + ", " + forceTestAiCell.x + ") · " +
+                  Ui("착수 목표: ", "placement target: ") + "(" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ") " +
+                  Ui("보드 끝", "board edge")
+                : "Block " + Ui("착수 목표: ", "placement target: ") + "(" + forceTestTargetCell.y + ", " + forceTestTargetCell.x + ")";
             forceTestOutputText.text =
-                "<b>현재 디바이스 총 출력 힘</b>\n" +
+                "<b>" + Ui("현재 디바이스 총 출력 힘", "Current total device output force") + "</b>\n" +
                 "<size=42><b>" + actualNewtons.ToString("0.00") + " N</b></size>\n" +
-                "<size=14>" + directionLabel + " · 명령 " + commandedNewtons.ToString("0.00") +
-                " N · 드라이버 " + driverMagnitude.ToString("0.000") +
-                " · 선택 상한 " + maxNewtons.ToString("0.00") + " N</size>\n" +
-                "<size=14><b>" + targetLabel + "</b> · 불편하면 Z 기록</size>\n" +
+                "<size=14>" + directionLabel + " · " + Ui("명령 ", "command ") + commandedNewtons.ToString("0.00") +
+                " N · " + Ui("드라이버 ", "driver ") + driverMagnitude.ToString("0.000") +
+                " · " + Ui("선택 상한 ", "selected cap ") + maxNewtons.ToString("0.00") + " N</size>\n" +
+                "<size=14><b>" + targetLabel + "</b> · " + Ui("불편하면 Z 기록", "press Z if uncomfortable") + "</size>\n" +
                 "<size=13><b>1</b>:3.3  <b>2</b>:3.0  <b>3</b>:2.5  <b>4</b>:2.0  <b>5</b>:1.5  <b>6</b>:1.0  <b>7</b>:0.5 N\n" +
-                "최소 0.248 N · Z: 불쾌감 기록 · N: 새 판</size>";
+                Ui("최소 0.248 N · Z: 불쾌감 기록 · N: 새 판", "Minimum 0.248 N · Z: log discomfort · N: new board") + "</size>";
         }
         else
         {
             forceTestOutputText.text =
-                "<b>현재 디바이스 총 출력 힘</b>\n" +
+                "<b>" + Ui("현재 디바이스 총 출력 힘", "Current total device output force") + "</b>\n" +
                 "<size=42><b>" + actualNewtons.ToString("0.00") + " N</b></size>\n" +
-                "<size=15>" + GetInputModeLabel() + " · 연속 출력 기준 " +
-                maxNewtons.ToString("0.00") + " N · F: 숨기기</size>";
+                "<size=15>" + GetInputModeLabel() + " · " + Ui("연속 출력 기준 ", "continuous output target ") +
+                maxNewtons.ToString("0.00") + " N · " + Ui("F: 숨기기", "F: hide") + "</size>";
         }
 
         RectTransform fillRect = forceTestOutputFill.rectTransform;
@@ -5009,7 +5074,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"row\":" + timedOutIntentCell.y +
             ",\"col\":" + timedOutIntentCell.x + "}");
 
-        ShowXaiTimeoutMessage("시간 초과로 처음 선택하신 위치에 착수되었습니다");
+        ShowXaiTimeoutMessage(Ui(
+            "시간 초과로 처음 선택하신 위치에 착수되었습니다",
+            "Time expired; your first selected position was placed."));
     }
 
     private void StartPhysicalConflictAiIntentMotion()
@@ -6197,7 +6264,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         graphic.dashCount = 14;
         graphic.thickness = 5f;
         graphic.dashFill = 0.58f;
-        SetXaiMarkerLabel(forceTestTargetMarker, "목표 위치");
+        SetXaiMarkerLabel(forceTestTargetMarker, Ui("목표 위치", "Target position"));
         forceTestTargetMarker.transform.SetAsLastSibling();
         forceTestTargetMarker.SetActive(true);
     }
@@ -6461,7 +6528,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
         if (panelImage != null)
             panelImage.color = new Color(0.72f, 0.20f, 0.06f, 0.96f);
-        xaiTimeoutText.text = $"남은 시간  {remainingSeconds}초";
+        xaiTimeoutText.text = UseEnglishUi
+            ? $"Time left  {remainingSeconds}s"
+            : $"남은 시간  {remainingSeconds}초";
         PositionXaiTimeoutPanel();
         xaiTimeoutPanel.SetActive(true);
         if (!wasVisible)
@@ -6479,7 +6548,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
         if (panelImage != null)
             panelImage.color = new Color(0.72f, 0.20f, 0.06f, 0.96f);
-        xaiTimeoutText.text = $"총 시간 제한  {remainingSeconds}초";
+        xaiTimeoutText.text = UseEnglishUi
+            ? $"Total time limit  {remainingSeconds}s"
+            : $"총 시간 제한  {remainingSeconds}초";
         PositionXaiTimeoutPanel();
         xaiTimeoutPanel.SetActive(true);
         if (!wasVisible)
@@ -6604,12 +6675,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         string legend =
-            "<b>화면 안내</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>내가 선택한 수</b>\n" +
+            "<b>" + Ui("화면 안내", "Screen Guide") + "</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My selected move")}</b>\n" +
             $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>" +
             (explicitXaiDetailsVisible && confidenceValueVisible
-                ? "AI 추천 수 + 신뢰도 (%)"
-                : "AI 추천 수") +
+                ? Ui("AI 추천 수 + 신뢰도 (%)", "AI recommendation + confidence (%)")
+                : Ui("AI 추천 수", "AI recommendation")) +
             "</b>";
 
         if (ShouldShowXaiForceVisualization())
@@ -6620,8 +6691,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             // while keeping the compact legend swatch readable against its dark panel.
             fieldColor.a = Mathf.Clamp(fieldColor.a * 2f, 0.18f, 0.36f);
             legend +=
-                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(fieldColor)}>●</color></size> <b>힘 작용 범위</b>" +
-                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(vectorColor)}>→</color></size> <b>힘 방향</b>";
+                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(fieldColor)}>●</color></size> <b>{Ui("힘 작용 범위", "Force active range")}</b>" +
+                "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(vectorColor)}>→</color></size> <b>{Ui("힘 방향", "Force direction")}</b>";
         }
 
         xaiLegendText.text = legend;
@@ -6684,7 +6755,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         GomokuApiClient.SuggestionResponse stats = GetAiRecommendationStats();
         float winRate = GetXaiWinRate(stats, true);
         if (xaiWinRateText != null)
-            xaiWinRateText.text = "<b>현재 예상 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
+            xaiWinRateText.text = "<b>" + Ui("현재 예상 승률", "Current expected win rate") + "</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
 
         PositionXaiInfoUi();
         SetXaiInfoUiVisible(true);
@@ -6922,8 +6993,12 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (string.IsNullOrWhiteSpace(explanation))
         {
             explanation = xaiAiRecommendationEvaluationRequesting
-                ? "AI 추천 수 설명을 불러오는 중입니다."
-                : "서버에서 현재 AI 추천 수에 맞는 xai_text를 받지 못했습니다.";
+                ? Ui(
+                    "AI 추천 수 설명을 불러오는 중입니다.",
+                    "Loading the AI recommendation explanation.")
+                : Ui(
+                    "서버에서 현재 AI 추천 수에 맞는 xai_text를 받지 못했습니다.",
+                    "The server did not return xai_text for the current AI recommendation.");
         }
 
         return explanation;
@@ -8330,18 +8405,24 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (manualBoardCalibrationActive)
         {
             GUILayout.Label(
-                $"화면 커서 이동: X " +
+                Ui("화면 커서 이동: X ", "Screen cursor offset: X ") +
                 $"{manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm   " +
                 $"Y {manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm",
                 bodyStyle);
             GUILayout.Label(
-                "← → ↑ ↓ : 화살표 방향으로 매핑 이동 (기본 1 mm)",
+                Ui(
+                    "← → ↑ ↓ : 화살표 방향으로 매핑 이동 (기본 1 mm)",
+                    "← → ↑ ↓ : move mapping with arrow keys (default 1 mm)"),
                 bodyStyle);
             GUILayout.Label(
-                "Shift+화살표: 0.1 mm   Ctrl+화살표: 5 mm",
+                Ui(
+                    "Shift+화살표: 0.1 mm   Ctrl+화살표: 5 mm",
+                    "Shift+arrows: 0.1 mm   Ctrl+arrows: 5 mm"),
                 bodyStyle);
             GUILayout.Label(
-                "Enter 또는 F10: 저장   Esc: 원래 calibration으로 복원",
+                Ui(
+                    "Enter 또는 F10: 저장   Esc: 원래 calibration으로 복원",
+                    "Enter or F10: save   Esc: restore previous calibration"),
                 bodyStyle);
         }
         else

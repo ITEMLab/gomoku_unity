@@ -404,6 +404,7 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
     public KeyCode validationKey = KeyCode.F10;
     public KeyCode restorePreviousKey = KeyCode.F8;
     public bool listenForKeyboardShortcuts = true;
+    public bool useEnglishUi;
     public string calibrationFileName = "tip_calibration.json";
 
     public event Action<TipCalibrationResult> CalibrationFinished;
@@ -425,6 +426,38 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
     public void SetKeyboardShortcutInputEnabled(bool enabled)
     {
         listenForKeyboardShortcuts = enabled;
+    }
+
+    public void SetUseEnglishUi(bool enabled)
+    {
+        useEnglishUi = enabled;
+    }
+
+    private string Ui(string korean, string english)
+    {
+        return useEnglishUi ? english : korean;
+    }
+
+    private string LocalizeCalibrationMessage(string message)
+    {
+        if (!useEnglishUi || string.IsNullOrWhiteSpace(message))
+            return message;
+
+        if (message.StartsWith("캘리브레이션 수집 상태가 아닙니다.", StringComparison.Ordinal))
+            return "Calibration is not collecting samples.";
+        if (message.StartsWith("샘플이 부족합니다:", StringComparison.Ordinal))
+            return message.Replace("샘플이 부족합니다:", "Not enough samples:");
+        if (message.StartsWith("자세 범위가 부족합니다:", StringComparison.Ordinal))
+            return message.Replace("자세 범위가 부족합니다:", "Not enough pose coverage:");
+        if (message.StartsWith("최소제곱 행렬이 특이합니다.", StringComparison.Ordinal))
+            return "The least-squares matrix is singular. Move through more varied pitch/yaw angles and collect again.";
+        if (message.StartsWith("트림 후 최소제곱 풀이에 실패했습니다.", StringComparison.Ordinal))
+            return "The trimmed least-squares solve failed.";
+        if (message.StartsWith("RMS ", StringComparison.Ordinal) &&
+            message.IndexOf("허용 기준", StringComparison.Ordinal) >= 0)
+            return message.Replace("가 허용 기준", " exceeds the allowed ").Replace("를 초과했습니다.", ".");
+
+        return message;
     }
 
     public void ToggleCalibrationFromExternalInput()
@@ -533,7 +566,7 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
         else
         {
             hapticPlugin.SetTipOffsetDeviceMm(Vector3.zero, false);
-            transientMessage = "Failed: " + result.message;
+            transientMessage = "Failed: " + LocalizeCalibrationMessage(result.message);
             Debug.LogWarning("[TipCalibration] " + transientMessage);
         }
 
@@ -627,13 +660,17 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
         if (collecting)
         {
             bool readyToSolve = calibration.SampleProgress >= 1f && calibration.CoverageProgress >= 1f;
-            GUILayout.Label("TIP CALIBRATION (개발자 모드)", statusStyle);
-            GUILayout.Label($"샘플: {calibration.SampleCount}/{TipOffsetCalibration.MinimumSampleCount} ({calibration.SampleProgress * 100f:F0}%)", statusStyle);
-            GUILayout.Label($"자세 범위: {calibration.ConeHalfAngleDegrees:F1}°/{TipOffsetCalibration.RecommendedConeHalfAngleDegrees:F0}° ({calibration.CoverageProgress * 100f:F0}%)", statusStyle);
+            GUILayout.Label(Ui("TIP CALIBRATION (개발자 모드)", "TIP CALIBRATION (Developer Mode)"), statusStyle);
+            GUILayout.Label(Ui("샘플: ", "Samples: ") + $"{calibration.SampleCount}/{TipOffsetCalibration.MinimumSampleCount} ({calibration.SampleProgress * 100f:F0}%)", statusStyle);
+            GUILayout.Label(Ui("자세 범위: ", "Pose coverage: ") + $"{calibration.ConeHalfAngleDegrees:F1}°/{TipOffsetCalibration.RecommendedConeHalfAngleDegrees:F0}° ({calibration.CoverageProgress * 100f:F0}%)", statusStyle);
             GUILayout.Label(
                 readyToSolve
-                    ? "준비 완료: 펜촉을 고정한 상태로 F9를 눌러 풀이하세요."
-                    : "펜촉 고정 → 천천히 원뿔을 그리듯 pitch/yaw 회전 (축 비틀기만 하는 동작은 제외)",
+                    ? Ui(
+                        "준비 완료: 펜촉을 고정한 상태로 F9를 눌러 풀이하세요.",
+                        "Ready: keep the pen tip fixed and press F9 to solve.")
+                    : Ui(
+                        "펜촉 고정 → 천천히 원뿔을 그리듯 pitch/yaw 회전 (축 비틀기만 하는 동작은 제외)",
+                        "Keep the tip fixed, then slowly sweep pitch/yaw in a cone. Avoid pure axial twisting."),
                 statusStyle);
         }
         else if (validationActive)
@@ -642,15 +679,19 @@ public sealed class TipOffsetCalibrationRuntime : MonoBehaviour
             float std3d = Mathf.Sqrt(axisStd.sqrMagnitude);
             string verdict = validationTipPositionsMm.Count >= 30
                 ? (std3d <= 2f ? "PASS (≤ 2mm)" : "FAIL (> 2mm)")
-                : "수집 중";
-            GUILayout.Label("TIP RESIDUAL CHECK (개발자 모드)", statusStyle);
+                : Ui("수집 중", "Collecting");
+            GUILayout.Label(Ui("TIP RESIDUAL CHECK (개발자 모드)", "TIP RESIDUAL CHECK (Developer Mode)"), statusStyle);
             GUILayout.Label($"n={validationTipPositionsMm.Count}, σ3D={std3d:F2}mm — {verdict}", statusStyle);
             GUILayout.Label($"σx={axisStd.x:F2}, σy={axisStd.y:F2}, σz={axisStd.z:F2} mm", statusStyle);
-            GUILayout.Label("펜촉을 divot에 고정하고 pitch/yaw 회전. F10: 종료", statusStyle);
+            GUILayout.Label(
+                Ui(
+                    "펜촉을 divot에 고정하고 pitch/yaw 회전. F10: 종료",
+                    "Keep the pen tip fixed in the divot and rotate pitch/yaw. F10: stop"),
+                statusStyle);
         }
         else
         {
-            GUILayout.Label("TIP CALIBRATION (개발자 모드)", statusStyle);
+            GUILayout.Label(Ui("TIP CALIBRATION (개발자 모드)", "TIP CALIBRATION (Developer Mode)"), statusStyle);
             GUILayout.Label(transientMessage, statusStyle);
         }
 

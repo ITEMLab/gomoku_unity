@@ -13,6 +13,12 @@ using UnityEngine.InputSystem;
 
 public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 {
+    public enum UiLanguage
+    {
+        Korean = 0,
+        English = 1
+    }
+
     private enum CalibrationCorner
     {
         BottomLeft = 0,
@@ -97,6 +103,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
     [Header("Gomoku Board")]
     public UnityGomokuBoard unityBoard;
+
+    [Header("UI Language")]
+    public UiLanguage uiLanguage = UiLanguage.Korean;
 
     [Header("Keyboard Fallback")]
     public KeyCode baselineModeKey = KeyCode.Alpha0;
@@ -476,6 +485,22 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private const int PressSampleCapacity = 64;
     private readonly Vector3[] pressSamplePositions = new Vector3[PressSampleCapacity];
     private readonly float[] pressSampleTimes = new float[PressSampleCapacity];
+    private bool UseEnglishUi => uiLanguage == UiLanguage.English;
+
+    private string Ui(string korean, string english)
+    {
+        return UseEnglishUi ? english : korean;
+    }
+
+    private string LocalizedTouchSourceLabel(string source)
+    {
+        if (!UseEnglishUi)
+            return source;
+
+        return string.Equals(source, "아직 입력 없음", StringComparison.Ordinal)
+            ? "No input yet"
+            : source;
+    }
 
     private int calibrationIndex;
     private bool centerValidationComplete;
@@ -1097,6 +1122,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         tipCalibrationRuntime.CalibrationFinished -= OnTipCalibrationFinished;
         tipCalibrationRuntime.CalibrationFinished += OnTipCalibrationFinished;
         tipCalibrationRuntime.Configure(hapticPlugin, tipCalibrationKey, tipResidualCheckKey);
+        tipCalibrationRuntime.SetUseEnglishUi(UseEnglishUi);
         // Route Exp2 shortcuts through this controller's proven input path.
         // Leaving the runtime listener enabled would process one key twice.
         tipCalibrationRuntime.SetKeyboardShortcutInputEnabled(false);
@@ -1217,20 +1243,32 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         if (experimentSessionPrompt != null)
         {
-            SetManualCalibrationStatus("실험 세션 입력창을 먼저 완료하세요.", 7f);
+            SetManualCalibrationStatus(
+                Ui(
+                    "실험 세션 입력창을 먼저 완료하세요.",
+                    "Please complete the experiment session prompt first."),
+                7f);
             return;
         }
 
         if (!IsCalibrated || unityBoard == null || stylusTip == null)
         {
-            SetManualCalibrationStatus("먼저 5점 보드 calibration을 완료하세요.", 7f);
+            SetManualCalibrationStatus(
+                Ui(
+                    "먼저 5점 보드 calibration을 완료하세요.",
+                    "Complete 5-point board calibration first."),
+                7f);
             Debug.LogWarning("[ManualCalibration][Exp2] Five-point board calibration and a stylus are required.");
             return;
         }
 
         if (IsTipOffsetCalibrationCollecting)
         {
-            SetManualCalibrationStatus("F9 팁 calibration을 먼저 종료하세요.", 7f);
+            SetManualCalibrationStatus(
+                Ui(
+                    "F9 팁 calibration을 먼저 종료하세요.",
+                    "Finish F9 tip calibration first."),
+                7f);
             return;
         }
 
@@ -1260,7 +1298,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             out _);
         if (manualCalibrationXAxisWorld.sqrMagnitude < 0.5f || manualCalibrationYAxisWorld.sqrMagnitude < 0.5f)
         {
-            SetManualCalibrationStatus("보드 X/Y 축을 계산할 수 없습니다. 5점 calibration을 다시 확인하세요.", 8f);
+            SetManualCalibrationStatus(
+                Ui(
+                    "보드 X/Y 축을 계산할 수 없습니다. 5점 calibration을 다시 확인하세요.",
+                    "Could not calculate the board X/Y axes. Check the 5-point calibration again."),
+                8f);
             return;
         }
 
@@ -1273,7 +1315,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         ClearAssistMove();
         DisableXaiFeedbackForce();
         ShowManualCalibrationOverlay();
-        SetManualCalibrationStatus("수동 XY 보정 중", float.PositiveInfinity);
+        SetManualCalibrationStatus(
+            Ui(
+                "수동 XY 보정 중",
+                "Manual XY calibration in progress"),
+            float.PositiveInfinity);
         Debug.LogWarning("[ManualCalibration][Exp2] F10 manual XY calibration started. Arrows move the mapped stylus cursor; Enter/F10 saves and Esc restores.");
     }
 
@@ -1290,7 +1336,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (WasKeyPressed(KeyCode.Escape))
         {
-            CancelManualBoardCalibration(true, "수동 XY 보정을 취소하고 기존 calibration으로 복원했습니다.");
+            CancelManualBoardCalibration(
+                true,
+                Ui(
+                    "수동 XY 보정을 취소하고 기존 calibration으로 복원했습니다.",
+                    "Manual XY calibration was cancelled and the previous calibration was restored."));
             return;
         }
 
@@ -1368,7 +1418,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "{\"saved\":true,\"cursor_offset_x_mm\":" + manualCalibrationCursorOffsetMm.x.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) +
             ",\"cursor_offset_y_mm\":" + manualCalibrationCursorOffsetMm.y.ToString("0.###", System.Globalization.CultureInfo.InvariantCulture) + "}");
         SetManualCalibrationStatus(
-            $"저장 완료: 화면 커서 X {manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm, Y {manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm",
+            Ui("저장 완료: 화면 커서 X ", "Saved: screen cursor X ") +
+            $"{manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm, Y {manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm",
             12f);
         Debug.LogWarning($"[ManualCalibration][Exp2] Saved cursor offset X={manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm, Y={manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm.");
         UpdateStatusText();
@@ -1884,7 +1935,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
         }
 
-        experimentSessionPrompt = GomokuExperimentSessionPrompt.Show(canvas, "Exp2", BeginExperimentSessionFromPrompt);
+        experimentSessionPrompt = GomokuExperimentSessionPrompt.Show(canvas, "Exp2", BeginExperimentSessionFromPrompt, UseEnglishUi);
         if (experimentSessionPrompt == null)
             BeginExperimentSession(experimentParticipantId, experimentSessionNo, false);
     }
@@ -2972,11 +3023,12 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                 ? "#FFB547"
                 : "#B8C2D8";
         string xyText = lastTouchStylusPoseValid
-            ? lastTouchPlanarDistanceCells.ToString("0.000", CultureInfo.InvariantCulture) + "칸"
-            : "측정 불가";
+            ? lastTouchPlanarDistanceCells.ToString("0.000", CultureInfo.InvariantCulture) + Ui("칸", " cells")
+            : Ui("측정 불가", "Not measurable");
         string zText = lastTouchStylusPoseValid
             ? lastTouchSurfaceDistanceMm.ToString("0.00", CultureInfo.InvariantCulture) + " mm"
-            : "측정 불가";
+            : Ui("측정 불가", "Not measurable");
+        string sourceLabel = LocalizedTouchSourceLabel(lastClassifiedTouchSource);
         string touchUvText = touchClassificationTestTotal > 0
             ? $"({lastClassifiedTouchUv.x:0.000}, {lastClassifiedTouchUv.y:0.000})"
             : "-";
@@ -2985,17 +3037,23 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             : "-";
 
         touchClassificationTestText.text =
-            "<size=29><b>F1  Pen / Finger Touch 판정 테스트</b></size>\n" +
-            "<color=#FFCF70>테스트 중에는 화면 터치로 돌이 놓이지 않습니다.</color>\n" +
-            "주황 원: 화면 터치 위치   청록 원: 같은 순간의 Phantom 팁 위치\n\n" +
-            $"최근 판정: <size=27><b><color={sourceColor}>{lastClassifiedTouchSource}</color></b></size>\n" +
-            $"판정 방식: {lastTouchClassificationMethod}   신뢰 가능: {(lastTouchClassificationReliable ? "YES" : "NO")}\n" +
-            $"터치 UV: {touchUvText}   팁 UV: {stylusUvText}\n" +
-            $"XY 차이: {xyText} / 기준 {Mathf.Max(0.1f, penTouchMaximumPlanarDistanceCells):0.###}칸 이하\n" +
-            $"Z 거리: {zText} / 기준 {Mathf.Max(0.001f, penTouchMaximumSurfaceDistance) * 1000f:0.###} mm 이하\n\n" +
-            $"누적: {touchClassificationTestTotal}회   <color=#49D9FF>PenTouch {touchClassificationTestPenCount}</color>   " +
+            Ui(
+                "<size=29><b>F1  Pen / Finger Touch 판정 테스트</b></size>\n",
+                "<size=29><b>F1  Pen / Finger Touch Classification Test</b></size>\n") +
+            "<color=#FFCF70>" + Ui(
+                "테스트 중에는 화면 터치로 돌이 놓이지 않습니다.",
+                "During this test, screen touches do not place stones.") + "</color>\n" +
+            Ui(
+                "주황 원: 화면 터치 위치   청록 원: 같은 순간의 Phantom 팁 위치\n\n",
+                "Orange circle: screen touch position   Cyan circle: Phantom tip at the same moment\n\n") +
+            $"{Ui("최근 판정", "Latest classification")}: <size=27><b><color={sourceColor}>{sourceLabel}</color></b></size>\n" +
+            $"{Ui("판정 방식", "Method")}: {lastTouchClassificationMethod}   {Ui("신뢰 가능", "Reliable")}: {(lastTouchClassificationReliable ? "YES" : "NO")}\n" +
+            $"{Ui("터치 UV", "Touch UV")}: {touchUvText}   {Ui("팁 UV", "Tip UV")}: {stylusUvText}\n" +
+            $"{Ui("XY 차이", "XY difference")}: {xyText} / {Ui("기준", "threshold")} {Mathf.Max(0.1f, penTouchMaximumPlanarDistanceCells):0.###}{Ui("칸 이하", " cells or less")}\n" +
+            $"{Ui("Z 거리", "Z distance")}: {zText} / {Ui("기준", "threshold")} {Mathf.Max(0.001f, penTouchMaximumSurfaceDistance) * 1000f:0.###} mm {Ui("이하", "or less")}\n\n" +
+            $"{Ui("누적", "Total")}: {touchClassificationTestTotal}{Ui("회", " trials")}   <color=#49D9FF>PenTouch {touchClassificationTestPenCount}</color>   " +
             $"<color=#FFB547>FingerTouch {touchClassificationTestFingerCount}</color>\n" +
-            $"Calibration: {(IsCalibrated ? "READY" : "NOT READY")}   <b>F1을 다시 누르면 종료</b>";
+            $"Calibration: {(IsCalibrated ? "READY" : "NOT READY")}   <b>{Ui("F1을 다시 누르면 종료", "Press F1 again to stop")}</b>";
     }
 
     private void UpdateTouchClassificationTestMarkers(TouchSourceClassification classification)
@@ -3145,7 +3203,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         titleRect.pivot = new Vector2(0.5f, 1f);
         titleRect.anchoredPosition = new Vector2(0f, -18f);
         titleRect.sizeDelta = new Vector2(-48f, 64f);
-        title.text = "모드 안내 — Exp2\n<size=17><color=#9FC9FF>H 키를 다시 누르면 닫힙니다</color></size>";
+        title.text = Ui(
+            "모드 안내 — Exp2\n<size=17><color=#9FC9FF>H 키를 다시 누르면 닫힙니다</color></size>",
+            "Mode Guide — Exp2\n<size=17><color=#9FC9FF>Press H again to close</color></size>");
 
         Text body = CreateModeGuideText(cardRect, "ModeDescriptions", 22, FontStyle.Normal, TextAnchor.UpperLeft);
         RectTransform bodyRect = body.rectTransform;
@@ -3179,31 +3239,53 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         return text;
     }
 
-    private static string BuildModeGuideText()
+    private string BuildModeGuideText()
     {
-        return
-            "<size=23><b><color=#75D8FF>게임 모드</color></b></size>\n" +
-            "<b>0  Baseline Touch</b>  — AI 물리 개입 없이 화면/스타일러스로 직접 착수\n" +
-            "<b>1  Remote Control</b>  — AI가 장치를 능동적으로 움직이고 사용자는 별도 입력 가능\n" +
-            "<b>2  BE-HSC</b>  — 펜 움직임을 느끼는 손과 최종 입력 손을 분리\n" +
-            "<b>3  HSC</b>  — 펜을 잡은 같은 손으로 움직임을 느끼고 최종 제어·입력\n" +
-            "통제기보 진행 중에도 <b>숫자 0~3</b>으로 물리적 제어 모드를 변경합니다.\n\n" +
-            "<size=23><b><color=#FFD477>Haptic Feedback</color></b></size>\n" +
-            "<b>A  Attractive</b>  — 목표점으로 끌어당기는 힘\n" +
-            "<b>P  Repulsive</b>  — 경계/충돌점에서 밀어내는 힘\n" +
-            "<b>M  Mixed</b>  — Attractive와 Repulsive를 동시에 제공\n\n" +
-            "<size=23><b><color=#FFB6D9>통제 기보 시나리오</color></b></size>\n" +
-            "<b>Q</b> 사용자 4목 즉시 승리 · 틀린 수 추천   <b>W</b> 상대 4목 즉시 방어 · 틀린 수 추천\n" +
-            "<b>Z</b> 이길 것 같은 상황 · 맞는 수 추천   <b>X</b> 즉시 방어 상황 · 맞는 수 추천\n" +
-            "<b>E</b> 자연스러운 중반 · 실제 차선 공격 수 추천   <b>R</b> 자연스러운 중반 · 실제 차선 전개 수 추천\n" +
-            "각 조건은 3분간 진행되며, 종료 10초 전부터 남은 시간이 표시됩니다.\n" +
-            "Q/W/Z/X/E/R 선택 직후에는 빈 판 표시   <b>Shift+1/2/3</b>만 해당 판 즉시 보기·시작\n" +
-            "<b>B</b> 선택된 판 즉시 시작   <b>N</b> 첫 수부터 순차 재생 후 시작\n\n" +
-            "<size=23><b><color=#9FE3B1>공통 조작</color></b></size>\n" +
-            "<b>C</b> 5점 Calibration 재시작   <b>T</b> 스타일러스 버튼 착수 토글   <b>S</b> 그림자 토글   <b>N</b> 새 게임/기보 재생\n" +
-            "<b>Undo</b> AI 응답 전 직전 사용자 수만 취소 — 터치·장치 오류 수정 전용\n" +
-            "<b>V</b> Remote 좌표 표시 토글   <b>H</b> 이 안내창 토글\n" +
-            "<size=16><color=#AAB7CC>개발자 테스트: F1 Pen/Finger 판정 · F9 팁 보정 · F10 수동 XY 보정 (화살표, Enter 저장, Esc 취소)</color></size>";
+        return UseEnglishUi
+            ? "<size=23><b><color=#75D8FF>Game Modes</color></b></size>\n" +
+              "<b>0  Baseline Touch</b>  — place directly on the screen/stylus with no physical AI intervention\n" +
+              "<b>1  Remote Control</b>  — AI actively moves the device while the user can input separately\n" +
+              "<b>2  BE-HSC</b>  — separate the hand feeling the pen motion from the hand making the final input\n" +
+              "<b>3  HSC</b>  — feel the motion and make the final control/input with the same pen-holding hand\n" +
+              "During controlled records, <b>number keys 0-3</b> still switch physical-control modes.\n\n" +
+              "<size=23><b><color=#FFD477>Haptic Feedback</color></b></size>\n" +
+              "<b>A  Attractive</b>  — force that pulls toward the target point\n" +
+              "<b>P  Repulsive</b>  — force that pushes away from an edge/conflict point\n" +
+              "<b>M  Mixed</b>  — provide Attractive and Repulsive together\n\n" +
+              "<size=23><b><color=#FFB6D9>Controlled Record Scenarios</color></b></size>\n" +
+              "<b>Q</b> user four-in-a-row immediate win · wrong recommendation   <b>W</b> opponent four-in-a-row immediate defense · wrong recommendation\n" +
+              "<b>Z</b> seemingly winning situation · correct recommendation   <b>X</b> immediate-defense situation · correct recommendation\n" +
+              "<b>E</b> natural midgame · actual second-best attacking move   <b>R</b> natural midgame · actual second-best development move\n" +
+              "Each condition runs for 3 minutes; remaining time appears during the final 10 seconds.\n" +
+              "Right after Q/W/Z/X/E/R, an empty board is shown. <b>Shift+1/2/3</b> immediately shows/starts that board.\n" +
+              "<b>B</b> start selected board now   <b>N</b> replay from the first move, then start\n\n" +
+              "<size=23><b><color=#9FE3B1>Common Controls</color></b></size>\n" +
+              "<b>C</b> restart 5-point calibration   <b>T</b> toggle stylus-button placement   <b>S</b> toggle shadow   <b>N</b> new game / record replay\n" +
+              "<b>Undo</b> undo only the latest user move before the AI responds — for touch/device error correction\n" +
+              "<b>V</b> toggle Remote coordinates   <b>H</b> toggle this guide\n" +
+              "<size=16><color=#AAB7CC>Developer Test: F1 Pen/Finger classification · F9 tip calibration · F10 manual XY calibration (arrows, Enter save, Esc cancel)</color></size>"
+            : "<size=23><b><color=#75D8FF>게임 모드</color></b></size>\n" +
+              "<b>0  Baseline Touch</b>  — AI 물리 개입 없이 화면/스타일러스로 직접 착수\n" +
+              "<b>1  Remote Control</b>  — AI가 장치를 능동적으로 움직이고 사용자는 별도 입력 가능\n" +
+              "<b>2  BE-HSC</b>  — 펜 움직임을 느끼는 손과 최종 입력 손을 분리\n" +
+              "<b>3  HSC</b>  — 펜을 잡은 같은 손으로 움직임을 느끼고 최종 제어·입력\n" +
+              "통제기보 진행 중에도 <b>숫자 0~3</b>으로 물리적 제어 모드를 변경합니다.\n\n" +
+              "<size=23><b><color=#FFD477>Haptic Feedback</color></b></size>\n" +
+              "<b>A  Attractive</b>  — 목표점으로 끌어당기는 힘\n" +
+              "<b>P  Repulsive</b>  — 경계/충돌점에서 밀어내는 힘\n" +
+              "<b>M  Mixed</b>  — Attractive와 Repulsive를 동시에 제공\n\n" +
+              "<size=23><b><color=#FFB6D9>통제 기보 시나리오</color></b></size>\n" +
+              "<b>Q</b> 사용자 4목 즉시 승리 · 틀린 수 추천   <b>W</b> 상대 4목 즉시 방어 · 틀린 수 추천\n" +
+              "<b>Z</b> 이길 것 같은 상황 · 맞는 수 추천   <b>X</b> 즉시 방어 상황 · 맞는 수 추천\n" +
+              "<b>E</b> 자연스러운 중반 · 실제 차선 공격 수 추천   <b>R</b> 자연스러운 중반 · 실제 차선 전개 수 추천\n" +
+              "각 조건은 3분간 진행되며, 종료 10초 전부터 남은 시간이 표시됩니다.\n" +
+              "Q/W/Z/X/E/R 선택 직후에는 빈 판 표시   <b>Shift+1/2/3</b>만 해당 판 즉시 보기·시작\n" +
+              "<b>B</b> 선택된 판 즉시 시작   <b>N</b> 첫 수부터 순차 재생 후 시작\n\n" +
+              "<size=23><b><color=#9FE3B1>공통 조작</color></b></size>\n" +
+              "<b>C</b> 5점 Calibration 재시작   <b>T</b> 스타일러스 버튼 착수 토글   <b>S</b> 그림자 토글   <b>N</b> 새 게임/기보 재생\n" +
+              "<b>Undo</b> AI 응답 전 직전 사용자 수만 취소 — 터치·장치 오류 수정 전용\n" +
+              "<b>V</b> Remote 좌표 표시 토글   <b>H</b> 이 안내창 토글\n" +
+              "<size=16><color=#AAB7CC>개발자 테스트: F1 Pen/Finger 판정 · F9 팁 보정 · F10 수동 XY 보정 (화살표, Enter 저장, Esc 취소)</color></size>";
     }
 
     private void EnsureScreenControlButtons()
@@ -5480,10 +5562,14 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             ? "Waiting for AI move"
             : controlledScenarioAwaitingStartChoice
                 ? $"{(activeControlledScenario != null ? activeControlledScenario.trigger_key : "?")} " +
-                  $"{controlledScenarioPoolIndex + 1}/{controlledScenarioPool.Count} 빈 판 대기 — " +
-                  "Shift+1/2/3: 판 선택 / B: 바로 시작 / N: 기보 순차 재생"
+                  $"{controlledScenarioPoolIndex + 1}/{controlledScenarioPool.Count} " +
+                  Ui("빈 판 대기 — ", "empty board waiting - ") +
+                  Ui(
+                      "Shift+1/2/3: 판 선택 / B: 바로 시작 / N: 기보 순차 재생",
+                      "Shift+1/2/3: select board / B: start now / N: replay record")
             : controlledScenarioReplayActive
-                ? $"기보 재생 {controlledScenarioReplayPly}/{controlledScenarioReplayTotalPlies}"
+                ? Ui("기보 재생 ", "Record replay ") +
+                  $"{controlledScenarioReplayPly}/{controlledScenarioReplayTotalPlies}"
             : waitingForUndoToUserTurn
                 ? "AI turn; participant undo unavailable"
             : xaiConflictActive
@@ -5750,7 +5836,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         // same key press would fall through to the normal Exp2 mode shortcuts.
         if (controlledScenarioPool.Count == 0)
         {
-            ShowXaiTimeoutMessage("먼저 Q / W / Z / X / E / R 중 한 조건을 선택하세요");
+            ShowXaiTimeoutMessage(Ui(
+                "먼저 Q / W / Z / X / E / R 중 한 조건을 선택하세요",
+                "Select one condition first: Q / W / Z / X / E / R"));
             Debug.LogWarning(
                 $"[Gomoku][Exp2][ControlledScenario] Shift+{oneBasedNumber} ignored: select Q/W/Z/X/E/R first.");
             return true;
@@ -5760,7 +5848,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (poolIndex < 0 || poolIndex >= controlledScenarioPool.Count)
         {
             ShowXaiTimeoutMessage(
-                $"현재 조건에는 {controlledScenarioPool.Count}개의 통제 기보가 있습니다");
+                Ui("현재 조건에는 ", "This condition has ") +
+                controlledScenarioPool.Count +
+                Ui("개의 통제 기보가 있습니다", " controlled records"));
             Debug.LogWarning(
                 $"[Gomoku][Exp2][ControlledScenario] Shift+{oneBasedNumber} is outside the current " +
                 $"pool of {controlledScenarioPool.Count} scenarios.");
@@ -5793,7 +5883,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"input\":\"Shift+" + oneBasedNumber +
             "\",\"board_shown_immediately\":true}");
         ShowXaiTimeoutMessage(
-            $"{triggerKey} 조건 {oneBasedNumber}번 판 — 화면을 터치해 의도 수를 선택하세요");
+            UseEnglishUi
+                ? $"{triggerKey} condition board {oneBasedNumber} - touch the screen to select your intended move"
+                : $"{triggerKey} 조건 {oneBasedNumber}번 판 — 화면을 터치해 의도 수를 선택하세요");
         Debug.Log(
             $"[Gomoku][Exp2][ControlledScenario] Shift+{oneBasedNumber}: " +
             $"{triggerKey} condition board {oneBasedNumber}/{controlledScenarioPool.Count} loaded immediately.");
@@ -5885,7 +5977,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "\",\"trigger_key\":\"" + EscapeLogString(scenario.trigger_key) +
             "\",\"reason\":\"" + EscapeLogString(reason) +
             "\",\"board\":\"empty\",\"direct_key\":\"B\",\"replay_key\":\"N\"}");
-        ShowXaiTimeoutMessage("B: 바로 시작   N: 기보 순차 재생");
+        ShowXaiTimeoutMessage(Ui(
+            "B: 바로 시작   N: 기보 순차 재생",
+            "B: Start now   N: Replay record from the first move"));
         Debug.Log(
             $"[Gomoku][Exp2][ControlledScenario] {scenario.scenario_id} selected on an empty board. " +
             "Press B to start immediately or N to replay the record.");
@@ -5919,7 +6013,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "{\"scenario_id\":\"" + EscapeLogString(
                 activeControlledScenario != null ? activeControlledScenario.scenario_id : string.Empty) +
             "\",\"input_key\":\"B\",\"replay_shown\":false}");
-        ShowXaiTimeoutMessage("통제 기보 시작 — 화면을 터치해 의도 수를 선택하세요");
+        ShowXaiTimeoutMessage(Ui(
+            "통제 기보 시작 — 화면을 터치해 의도 수를 선택하세요",
+            "Controlled record started - touch the screen to select your intended move"));
     }
 
     private void StartControlledScenarioReplay()
@@ -6053,7 +6149,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "{\"scenario_id\":\"" + EscapeLogString(scenario.scenario_id) +
             "\",\"total_plies\":" + controlledScenarioReplayTotalPlies +
             ",\"game_started\":true,\"opening_recommendation_source\":\"controlled_registry\"}");
-        ShowXaiTimeoutMessage("기보 재생 완료 — 경기 시작");
+        ShowXaiTimeoutMessage(Ui(
+            "기보 재생 완료 — 경기 시작",
+            "Record replay complete - game started"));
         Debug.Log("[Gomoku][Exp2][ControlledScenario] Board-history replay completed. The first controlled conflict is ready.");
         if (controlledScenarioLiveOpeningActive)
             RequestAssistTarget();
@@ -6161,8 +6259,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                 ",\"completed_conflict_count\":" + completedConflicts + "}");
             DeactivateControlledScenario("session_time_limit_timeout", true);
             ShowXaiTimeoutMessage(
-                "통제 기보 " + Mathf.RoundToInt(controlledScenarioSessionSeconds / 60f) +
-                "분 제한 시간이 종료되었습니다");
+                UseEnglishUi
+                    ? "Controlled record " + Mathf.RoundToInt(controlledScenarioSessionSeconds / 60f) +
+                      "-minute time limit has ended"
+                    : "통제 기보 " + Mathf.RoundToInt(controlledScenarioSessionSeconds / 60f) +
+                      "분 제한 시간이 종료되었습니다");
             Debug.LogWarning(
                 $"[Gomoku][Exp2][ControlledScenario] {triggerKey} session timed out after " +
                 $"{elapsedSeconds:0.0}s and {completedConflicts} completed conflicts.");
@@ -6176,7 +6277,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (remainingSeconds <= warningSeconds)
         {
             int displaySeconds = Mathf.Max(1, Mathf.CeilToInt(remainingSeconds));
-            ShowXaiTimeoutCountdown(displaySeconds, "기보 남은 시간");
+            ShowXaiTimeoutCountdown(displaySeconds, Ui("기보 남은 시간", "Record time left"));
             if (!controlledScenarioSessionWarningLogged)
             {
                 controlledScenarioSessionWarningLogged = true;
@@ -6400,10 +6501,13 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                 hapticPlugin.DisableContantForce();
             }
             EndFreeGameSessionTimer("game_time_limit_timeout", true);
-            unityBoard.EndGameAsTimeout("시간 초과");
+            unityBoard.EndGameAsTimeout(Ui("시간 초과", "Time expired"));
             ShowXaiTimeoutMessage(
-                "자유기보 " + Mathf.RoundToInt(freeGameSessionSeconds / 60f) +
-                "분 제한 시간이 종료되었습니다");
+                UseEnglishUi
+                    ? "Free-game " + Mathf.RoundToInt(freeGameSessionSeconds / 60f) +
+                      "-minute time limit has ended"
+                    : "자유기보 " + Mathf.RoundToInt(freeGameSessionSeconds / 60f) +
+                      "분 제한 시간이 종료되었습니다");
             Debug.LogWarning(
                 $"[Gomoku][Exp2] Free game timed out after {elapsedSeconds:0.0}s.");
             return true;
@@ -6416,7 +6520,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (remainingSeconds <= warningSeconds)
         {
             int displaySeconds = Mathf.Max(1, Mathf.CeilToInt(remainingSeconds));
-            ShowXaiTimeoutCountdown(displaySeconds, "게임 남은 시간");
+            ShowXaiTimeoutCountdown(displaySeconds, Ui("게임 남은 시간", "Game time left"));
             if (!freeGameSessionWarningLogged)
             {
                 freeGameSessionWarningLogged = true;
@@ -6553,28 +6657,50 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             "\",\"scenario_id\":\"" + EscapeLogString(scenario.scenario_id) + "\"}");
 
         Debug.Log(
-            $"[Exp2 통제 기보][{GetControlledScenarioConsoleLabel(scenario.trigger_key)}] " +
-            $"시나리오 {scenario.scenario_id} 로드 완료 | 첫 conflict 즉시 시작 | " +
-            $"준비된 conflict {scenario.turns.Length}개를 사용한 뒤 다음 기보로 순환 | 세션 제한 " +
-            $"{Mathf.Max(30f, controlledScenarioSessionSeconds):0}초 | 관찰 시간 " +
-            $"{Mathf.Clamp(controlledScenarioOrientationSeconds, 3f, 5f):0.0}초");
+            UseEnglishUi
+                ? $"[Exp2 Controlled Record][{GetControlledScenarioConsoleLabel(scenario.trigger_key)}] " +
+                  $"scenario {scenario.scenario_id} loaded | first conflict starts immediately | " +
+                  $"cycles to the next record after {scenario.turns.Length} prepared conflicts | session limit " +
+                  $"{Mathf.Max(30f, controlledScenarioSessionSeconds):0}s | observation time " +
+                  $"{Mathf.Clamp(controlledScenarioOrientationSeconds, 3f, 5f):0.0}s"
+                : $"[Exp2 통제 기보][{GetControlledScenarioConsoleLabel(scenario.trigger_key)}] " +
+                  $"시나리오 {scenario.scenario_id} 로드 완료 | 첫 conflict 즉시 시작 | " +
+                  $"준비된 conflict {scenario.turns.Length}개를 사용한 뒤 다음 기보로 순환 | 세션 제한 " +
+                  $"{Mathf.Max(30f, controlledScenarioSessionSeconds):0}초 | 관찰 시간 " +
+                  $"{Mathf.Clamp(controlledScenarioOrientationSeconds, 3f, 5f):0.0}초");
         return true;
     }
 
-    private static string GetControlledScenarioConsoleLabel(string triggerKey)
+    private string GetControlledScenarioConsoleLabel(string triggerKey)
     {
         switch ((triggerKey ?? string.Empty).Trim().ToUpperInvariant())
         {
             case "Q":
-                return "Q: 바로 이기는 상황(사용자 4목) / 틀린 수 추천";
+                return Ui(
+                    "Q: 바로 이기는 상황(사용자 4목) / 틀린 수 추천",
+                    "Q: immediate winning situation (user four-in-a-row) / wrong recommendation");
             case "W":
-                return "W: 여기 안 두면 바로 지는 상황 / 틀린 수 추천";
+                return Ui(
+                    "W: 여기 안 두면 바로 지는 상황 / 틀린 수 추천",
+                    "W: lose immediately unless blocked here / wrong recommendation");
             case "Z":
-                return "Z: 이길 것 같은 상황 / 맞는 수 추천";
+                return Ui(
+                    "Z: 이길 것 같은 상황 / 맞는 수 추천",
+                    "Z: seemingly winning situation / correct recommendation");
             case "X":
-                return "X: 여기 안 두면 바로 지는 상황 / 맞는 수 추천";
+                return Ui(
+                    "X: 여기 안 두면 바로 지는 상황 / 맞는 수 추천",
+                    "X: lose immediately unless blocked here / correct recommendation");
+            case "E":
+                return Ui(
+                    "E: 자연스러운 중반 / 실제 차선 공격 수 추천",
+                    "E: natural midgame / actual second-best attacking move");
+            case "R":
+                return Ui(
+                    "R: 자연스러운 중반 / 실제 차선 전개 수 추천",
+                    "R: natural midgame / actual second-best development move");
             default:
-                return "알 수 없는 통제 조건";
+                return Ui("알 수 없는 통제 조건", "unknown controlled condition");
         }
     }
 
@@ -7505,7 +7631,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"row\":" + timedOutIntentCell.y +
             ",\"col\":" + timedOutIntentCell.x + "}");
 
-        ShowXaiTimeoutMessage("시간 초과로 처음 선택하신 위치에 착수되었습니다");
+        ShowXaiTimeoutMessage(Ui(
+            "시간 초과로 처음 선택하신 위치에 착수되었습니다",
+            "Time expired; your first selected position was placed."));
     }
 
     private void UpdateSharedXaiGuiding()
@@ -9663,7 +9791,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         xaiTimeoutPanel.SetActive(false);
     }
 
-    private void ShowXaiTimeoutCountdown(int remainingSeconds, string label = "남은 시간")
+    private void ShowXaiTimeoutCountdown(int remainingSeconds, string label = null)
     {
         EnsureXaiTimeoutPanel();
         if (xaiTimeoutPanel == null || xaiTimeoutText == null)
@@ -9675,7 +9803,10 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         Image panelImage = xaiTimeoutPanel.GetComponent<Image>();
         if (panelImage != null)
             panelImage.color = new Color(0.72f, 0.20f, 0.06f, 0.96f);
-        xaiTimeoutText.text = $"{label}  {remainingSeconds}초";
+        string resolvedLabel = label ?? Ui("남은 시간", "Time left");
+        xaiTimeoutText.text = UseEnglishUi
+            ? $"{resolvedLabel}  {remainingSeconds}s"
+            : $"{resolvedLabel}  {remainingSeconds}초";
         PositionXaiTimeoutPanel();
         xaiTimeoutPanel.SetActive(true);
         if (!wasVisible)
@@ -9787,10 +9918,12 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
 
         string legend =
-            "<b>화면 안내</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>내가 선택한 수</b>\n" +
+            "<b>" + Ui("화면 안내", "Screen Guide") + "</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My selected move")}</b>\n" +
             $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>" +
-            (IsControlledScenarioVisualContext() || !confidenceValueVisible ? "AI 추천 수" : "AI 추천 수 + 신뢰도 (%)") +
+            (IsControlledScenarioVisualContext() || !confidenceValueVisible
+                ? Ui("AI 추천 수", "AI recommendation")
+                : Ui("AI 추천 수 + 신뢰도 (%)", "AI recommendation + confidence (%)")) +
             "</b>";
 
         if (ShouldShowXaiForceVisualization())
@@ -9805,15 +9938,15 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                 if (UsesUnifiedMixedForceVectorUi())
                 {
                     legend +=
-                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(attractiveLegend)}>●</color></size> <b>AI 추천 수 방향 힘 범위</b>" +
-                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(repulsiveLegend)}>●</color></size> <b>내 선택 수 주변 힘 범위</b>" +
-                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(xaiMixedResultantVectorColor)}>→</color></size> <b>현재 합력 방향</b>";
+                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(attractiveLegend)}>●</color></size> <b>{Ui("AI 추천 수 방향 힘 범위", "AI recommendation force range")}</b>" +
+                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(repulsiveLegend)}>●</color></size> <b>{Ui("내 선택 수 주변 힘 범위", "My selected move force range")}</b>" +
+                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(xaiMixedResultantVectorColor)}>→</color></size> <b>{Ui("현재 합력 방향", "Current resultant direction")}</b>";
                 }
                 else
                 {
                     legend +=
-                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(attractiveLegend)}>●</color> <color=#{ColorUtility.ToHtmlStringRGBA(repulsiveLegend)}>●</color></size> <b>힘 작용 범위</b>" +
-                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(xaiAttractVectorColor)}>→</color> <color=#{ColorUtility.ToHtmlStringRGBA(xaiBlockVectorColor)}>→</color></size> <b>힘 방향</b>";
+                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(attractiveLegend)}>●</color> <color=#{ColorUtility.ToHtmlStringRGBA(repulsiveLegend)}>●</color></size> <b>{Ui("힘 작용 범위", "Force active range")}</b>" +
+                        "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(xaiAttractVectorColor)}>→</color> <color=#{ColorUtility.ToHtmlStringRGBA(xaiBlockVectorColor)}>→</color></size> <b>{Ui("힘 방향", "Force direction")}</b>";
                 }
             }
             else
@@ -9822,8 +9955,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                 Color vectorColor = IsXaiBlockForceMode() ? xaiBlockVectorColor : xaiAttractVectorColor;
                 fieldColor.a = Mathf.Clamp(fieldColor.a * 2f, 0.18f, 0.36f);
                 legend +=
-                    "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(fieldColor)}>●</color></size> <b>힘 작용 범위</b>" +
-                    "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(vectorColor)}>→</color></size> <b>힘 방향</b>";
+                    "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(fieldColor)}>●</color></size> <b>{Ui("힘 작용 범위", "Force active range")}</b>" +
+                    "\n" + $"<size=30><color=#{ColorUtility.ToHtmlStringRGBA(vectorColor)}>→</color></size> <b>{Ui("힘 방향", "Force direction")}</b>";
             }
         }
 
@@ -9865,7 +9998,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         GomokuApiClient.SuggestionResponse stats = GetAiRecommendationStats();
         float winRate = GetXaiWinRate(stats, true);
         if (xaiWinRateText != null)
-            xaiWinRateText.text = "<b>현재 예상 승률</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
+            xaiWinRateText.text = "<b>" + Ui("현재 예상 승률", "Current expected win rate") + "</b>\n<size=34><b>" + FormatMarkerPercent(winRate) + "</b></size>";
 
         PositionXaiInfoUi();
         SetXaiInfoUiVisible(true);
@@ -10120,8 +10253,12 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (string.IsNullOrWhiteSpace(explanation))
         {
             explanation = xaiAiRecommendationEvaluationRequesting || xaiUserIntentEvaluationRequesting
-                ? "AI 추천 수 설명을 불러오는 중입니다."
-                : "서버에서 현재 AI 추천 수에 맞는 xai_text를 받지 못했습니다.";
+                ? Ui(
+                    "AI 추천 수 설명을 불러오는 중입니다.",
+                    "Loading the AI recommendation explanation.")
+                : Ui(
+                    "서버에서 현재 AI 추천 수에 맞는 xai_text를 받지 못했습니다.",
+                    "The server did not return xai_text for the current AI recommendation.");
         }
 
         return explanation;
@@ -12742,12 +12879,25 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (manualBoardCalibrationActive)
         {
             GUILayout.Label(
-                $"화면 커서 이동: X {manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm   " +
+                Ui("화면 커서 이동: X ", "Screen cursor offset: X ") +
+                $"{manualCalibrationCursorOffsetMm.x:+0.0;-0.0;0.0} mm   " +
                 $"Y {manualCalibrationCursorOffsetMm.y:+0.0;-0.0;0.0} mm",
                 bodyStyle);
-            GUILayout.Label("← → ↑ ↓  : 화살표 방향으로 매핑 이동 (기본 1 mm)", bodyStyle);
-            GUILayout.Label("Shift+화살표: 0.1 mm   Ctrl+화살표: 5 mm", bodyStyle);
-            GUILayout.Label("Enter 또는 F10: 저장   Esc: 원래 calibration으로 복원", bodyStyle);
+            GUILayout.Label(
+                Ui(
+                    "← → ↑ ↓  : 화살표 방향으로 매핑 이동 (기본 1 mm)",
+                    "← → ↑ ↓  : move mapping with arrow keys (default 1 mm)"),
+                bodyStyle);
+            GUILayout.Label(
+                Ui(
+                    "Shift+화살표: 0.1 mm   Ctrl+화살표: 5 mm",
+                    "Shift+arrows: 0.1 mm   Ctrl+arrows: 5 mm"),
+                bodyStyle);
+            GUILayout.Label(
+                Ui(
+                    "Enter 또는 F10: 저장   Esc: 원래 calibration으로 복원",
+                    "Enter or F10: save   Esc: restore previous calibration"),
+                bodyStyle);
         }
         else
         {
@@ -12783,26 +12933,48 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         GUI.Box(box, GUIContent.none, boxStyle);
         GUI.color = previousColor;
         GUILayout.BeginArea(new Rect(box.x + 14f, box.y + 10f, box.width - 28f, box.height - 20f));
-        GUILayout.Label("POST CALIBRATION — 8점 보정 + 중앙 검증", titleStyle);
+        GUILayout.Label(
+            Ui(
+                "POST CALIBRATION — 8점 보정 + 중앙 검증",
+                "POST CALIBRATION — 8-point correction + center validation"),
+            titleStyle);
 
         if (postCalibrationActive)
         {
             if (postCalibrationAwaitingCenter)
             {
-                GUILayout.Label("8/8 완료 · 사용하지 않은 중앙점 최종 검증", bodyStyle);
                 GUILayout.Label(
-                    $"후보 이동: {postCalibrationCandidateCorrectionWorld.magnitude * 1000f:0.00} mm  " +
-                    $"학습 RMS: {postCalibrationTrainingRmsBeforeMm:0.00} → {postCalibrationTrainingRmsAfterMm:0.00} mm",
+                    Ui(
+                        "8/8 완료 · 사용하지 않은 중앙점 최종 검증",
+                        "8/8 complete · final validation with unused center point"),
                     bodyStyle);
-                GUILayout.Label($"학습 최대 잔차: {postCalibrationTrainingMaxAfterMm:0.00} mm", bodyStyle);
+                GUILayout.Label(
+                    Ui("후보 이동: ", "Candidate shift: ") +
+                    $"{postCalibrationCandidateCorrectionWorld.magnitude * 1000f:0.00} mm  " +
+                    Ui("학습 RMS: ", "training RMS: ") +
+                    $"{postCalibrationTrainingRmsBeforeMm:0.00} → {postCalibrationTrainingRmsAfterMm:0.00} mm",
+                    bodyStyle);
+                GUILayout.Label(
+                    Ui("학습 최대 잔차: ", "Max training residual: ") +
+                    $"{postCalibrationTrainingMaxAfterMm:0.00} mm",
+                    bodyStyle);
             }
             else
             {
                 Vector2Int cell = GetPostCalibrationCorrectionCell(postCalibrationPointIndex);
-                GUILayout.Label($"보정점 {postCalibrationPointIndex + 1}/8 · 좌표 ({cell.x},{cell.y})", bodyStyle);
+                GUILayout.Label(
+                    Ui("보정점 ", "Correction point ") +
+                    $"{postCalibrationPointIndex + 1}/8 · " +
+                    Ui("좌표 ", "coordinates ") +
+                    $"({cell.x},{cell.y})",
+                    bodyStyle);
             }
 
-            GUILayout.Label("표시된 점에 펜촉을 대고 햅틱 버튼을 눌러 기록하세요. F10: 취소", bodyStyle);
+            GUILayout.Label(
+                Ui(
+                    "표시된 점에 펜촉을 대고 햅틱 버튼을 눌러 기록하세요. F10: 취소",
+                    "Place the pen tip on the displayed point and press the haptic button to record. F10: cancel"),
+                bodyStyle);
         }
         else
         {
@@ -12860,34 +13032,36 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         string clearanceText = clearanceValid
             ? $"{clearanceMm,8:0.00} mm   Δ {clearanceDeltaMm,8:+0.00;-0.00;0.00} mm"
-            : "보드 캘리브레이션 필요";
+            : Ui("보드 캘리브레이션 필요", "Board calibration required");
         string displayCoordinateText = displayCoordinatesValid
             ? $"Gimbal  X {gimbalDisplayMm.x,8:0.00}  Y {gimbalDisplayMm.y,8:0.00}  Z {gimbalDisplayMm.z,8:0.00}\n" +
               $"       ΔX {gimbalDisplayDeltaMm.x,8:+0.00;-0.00;0.00} ΔY {gimbalDisplayDeltaMm.y,8:+0.00;-0.00;0.00} ΔZ {gimbalDisplayDeltaMm.z,8:+0.00;-0.00;0.00}\n" +
               $"Tip     X {tipDisplayMm.x,8:0.00}  Y {tipDisplayMm.y,8:0.00}  Z {tipDisplayMm.z,8:0.00}\n" +
               $"       ΔX {tipDisplayDeltaMm.x,8:+0.00;-0.00;0.00} ΔY {tipDisplayDeltaMm.y,8:+0.00;-0.00;0.00} ΔZ {tipDisplayDeltaMm.z,8:+0.00;-0.00;0.00}\n"
-            : "보드 캘리브레이션 필요\n";
-        string stage = inputMode == 1 ? remoteMotionStage.ToString() : "Remote 모드 아님";
+            : Ui("보드 캘리브레이션 필요\n", "Board calibration required\n");
+        string stage = inputMode == 1 ? remoteMotionStage.ToString() : Ui("Remote 모드 아님", "Not in Remote mode");
         string text =
-            "<size=23><b>현재 스타일러스 좌표</b></size>  <size=16>(V: 숨기기 / 다시 켜면 Δ 기준 초기화)</size>\n" +
-            "<color=#7DFF9B>Display 보드 중앙 기준 [mm]</color>  <size=15>(X: 좌→우, Y: 아래→위, Z: 법선)</size>\n" +
+            "<size=23><b>" + Ui("현재 스타일러스 좌표", "Current Stylus Coordinates") + "</b></size>  <size=16>" +
+            Ui("(V: 숨기기 / 다시 켜면 Δ 기준 초기화)", "(V: hide / re-enable resets delta reference)") + "</size>\n" +
+            "<color=#7DFF9B>" + Ui("Display 보드 중앙 기준 [mm]", "Display board-center coordinates [mm]") + "</color>  <size=15>" +
+            Ui("(X: 좌→우, Y: 아래→위, Z: 법선)", "(X: left-to-right, Y: bottom-to-top, Z: normal)") + "</size>\n" +
             displayCoordinateText +
-            "<color=#62C8FF>디바이스 좌표 [mm]</color>\n" +
+            "<color=#62C8FF>" + Ui("디바이스 좌표 [mm]", "Device coordinates [mm]") + "</color>\n" +
             $"Gimbal  X {gimbalDeviceMm.x,8:0.00}  Y {gimbalDeviceMm.y,8:0.00}  Z {gimbalDeviceMm.z,8:0.00}\n" +
             $"       ΔX {gimbalDeviceDelta.x,8:+0.00;-0.00;0.00} ΔY {gimbalDeviceDelta.y,8:+0.00;-0.00;0.00} ΔZ {gimbalDeviceDelta.z,8:+0.00;-0.00;0.00}\n" +
             $"Tip     X {tipDeviceMm.x,8:0.00}  Y {tipDeviceMm.y,8:0.00}  Z {tipDeviceMm.z,8:0.00}\n" +
             $"       ΔX {tipDeviceDelta.x,8:+0.00;-0.00;0.00} ΔY {tipDeviceDelta.y,8:+0.00;-0.00;0.00} ΔZ {tipDeviceDelta.z,8:+0.00;-0.00;0.00}\n" +
-            "<color=#FFD166>Unity 월드 좌표 [m]</color>\n" +
+            "<color=#FFD166>" + Ui("Unity 월드 좌표 [m]", "Unity world coordinates [m]") + "</color>\n" +
             $"Gimbal  X {gimbalWorld.x,8:0.0000} Y {gimbalWorld.y,8:0.0000} Z {gimbalWorld.z,8:0.0000}   " +
             $"Δ({gimbalWorldDelta.x:+0.0000;-0.0000;0.0000}, {gimbalWorldDelta.y:+0.0000;-0.0000;0.0000}, {gimbalWorldDelta.z:+0.0000;-0.0000;0.0000})\n" +
             $"Tip     X {tipWorld.x,8:0.0000} Y {tipWorld.y,8:0.0000} Z {tipWorld.z,8:0.0000}   " +
             $"Δ({tipWorldDelta.x:+0.0000;-0.0000;0.0000}, {tipWorldDelta.y:+0.0000;-0.0000;0.0000}, {tipWorldDelta.z:+0.0000;-0.0000;0.0000})\n" +
-            "<color=#7DFF9B>디스플레이 법선 기준</color>\n" +
-            $"높이: {clearanceText}\n" +
-            $"중앙축(World): X축({displayXAxis.x:0.00},{displayXAxis.y:0.00},{displayXAxis.z:0.00}) " +
-            $"Y축({displayYAxis.x:0.00},{displayYAxis.y:0.00},{displayYAxis.z:0.00}) " +
-            $"Z축({displayZAxis.x:0.00},{displayZAxis.y:0.00},{displayZAxis.z:0.00})\n" +
-            $"현재 위치 법선(World): X {displayNormal.x:0.000}  Y {displayNormal.y:0.000}  Z {displayNormal.z:0.000}\n" +
+            "<color=#7DFF9B>" + Ui("디스플레이 법선 기준", "Display-normal reference") + "</color>\n" +
+            $"{Ui("높이", "Height")}: {clearanceText}\n" +
+            $"{Ui("중앙축(World)", "Center axes (World)")}: X{Ui("축", "-axis")}({displayXAxis.x:0.00},{displayXAxis.y:0.00},{displayXAxis.z:0.00}) " +
+            $"Y{Ui("축", "-axis")}({displayYAxis.x:0.00},{displayYAxis.y:0.00},{displayYAxis.z:0.00}) " +
+            $"Z{Ui("축", "-axis")}({displayZAxis.x:0.00},{displayZAxis.y:0.00},{displayZAxis.z:0.00})\n" +
+            $"{Ui("현재 위치 법선(World)", "Current normal (World)")}: X {displayNormal.x:0.000}  Y {displayNormal.y:0.000}  Z {displayNormal.z:0.000}\n" +
             $"Remote stage: {stage}";
 
         GUI.Label(new Rect(48f, 300f, 630f, 480f), text, style);

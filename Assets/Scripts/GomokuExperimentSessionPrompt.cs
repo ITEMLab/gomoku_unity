@@ -26,11 +26,13 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
     private bool runTypeSelected;
     private bool practiceSelected;
     private bool submitting;
+    private bool useEnglishUi;
 
     public static GomokuExperimentSessionPrompt Show(
         Canvas canvas,
         string experimentId,
-        Action<string, int, bool> onConfirmed)
+        Action<string, int, bool> onConfirmed,
+        bool useEnglishUi = false)
     {
         if (canvas == null)
             return null;
@@ -59,8 +61,22 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         GomokuExperimentSessionPrompt prompt = overlay.GetComponent<GomokuExperimentSessionPrompt>();
         prompt.promptCanvas = canvas;
         prompt.onConfirmed = onConfirmed;
+        prompt.useEnglishUi = useEnglishUi;
         prompt.Build(experimentId);
         return prompt;
+    }
+
+    private string Ui(string korean, string english)
+    {
+        return useEnglishUi ? english : korean;
+    }
+
+    private static bool IsAutomaticSessionText(string text)
+    {
+        string value = (text ?? string.Empty).Trim();
+        return string.Equals(value, "자동", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Automatic", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EnsureUiInput(Canvas canvas)
@@ -114,18 +130,18 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
         panelImage.raycastTarget = false;
 
-        CreateText(panelRect, "Title", experimentId + " 로그 정보 입력", new Vector2(0f, -28f), new Vector2(440f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
-        CreateText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -86f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
-        CreateText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -138f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreateText(panelRect, "Title", Ui(experimentId + " 로그 정보 입력", "Enter " + experimentId + " Logging Info"), new Vector2(0f, -28f), new Vector2(440f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        CreateText(panelRect, "ParticipantLabel", Ui("피험자 번호", "Participant ID"), new Vector2(-110f, -86f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreateText(panelRect, "SessionLabel", Ui("세션 번호", "Session No."), new Vector2(-110f, -138f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
 
         participantInput = CreateInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -86f));
-        sessionInput = CreateInput(panelRect, "SessionInput", "자동", new Vector2(88f, -138f));
+        sessionInput = CreateInput(panelRect, "SessionInput", Ui("자동", "Auto"), new Vector2(88f, -138f));
 
-        CreateText(panelRect, "RunTypeLabel", "진행 유형을 먼저 선택하세요", new Vector2(0f, -190f), new Vector2(440f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
-        Button practiceButton = CreateButton(panelRect, "PracticeButton", "연습판 (3분)", new Vector2(-100f, -238f), new Vector2(185f, 46f));
+        CreateText(panelRect, "RunTypeLabel", Ui("진행 유형을 먼저 선택하세요", "Select a run type first"), new Vector2(0f, -190f), new Vector2(440f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button practiceButton = CreateButton(panelRect, "PracticeButton", Ui("연습판 (3분)", "Practice Board (3 min)"), new Vector2(-100f, -238f), new Vector2(185f, 46f));
         string experimentDurationLabel = string.Equals(experimentId, "Exp1", StringComparison.OrdinalIgnoreCase)
-            ? "실제 실험 (7분)"
-            : "실제 실험 (5분)";
+            ? Ui("실제 실험 (7분)", "Experiment (7 min)")
+            : Ui("실제 실험 (5분)", "Experiment (5 min)");
         Button experimentButton = CreateButton(panelRect, "ExperimentButton", experimentDurationLabel, new Vector2(100f, -238f), new Vector2(185f, 46f));
         practiceButton.onClick.AddListener(() => SelectRunType(true));
         experimentButton.onClick.AddListener(() => SelectRunType(false));
@@ -134,12 +150,14 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         practiceButtonImage = practiceButton.GetComponent<Image>();
         experimentButtonImage = experimentButton.GetComponent<Image>();
 
-        startButton = CreateButton(panelRect, "StartButton", "유형 선택 후 시작", new Vector2(0f, -306f), new Vector2(220f, 46f));
+        startButton = CreateButton(panelRect, "StartButton", Ui("유형 선택 후 시작", "Start after Selecting Type"), new Vector2(0f, -306f), new Vector2(220f, 46f));
         startButton.onClick.AddListener(Confirm);
         startButtonRect = startButton.transform as RectTransform;
         startButton.interactable = false;
 
-        CreateText(panelRect, "Hint", "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용", new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        CreateText(panelRect, "Hint", Ui(
+            "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용",
+            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
         UpdateRunTypeButtonVisuals();
     }
 
@@ -243,7 +261,7 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             startButton.interactable = true;
             Text label = startButton.GetComponentInChildren<Text>(true);
             if (label != null)
-                label.text = "시작";
+                label.text = Ui("시작", "Start");
         }
         UpdateRunTypeButtonVisuals();
     }
@@ -273,7 +291,7 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         string sessionText = sessionInput != null ? sessionInput.text.Trim() : string.Empty;
         int sessionNo = 0;
         if (!string.IsNullOrWhiteSpace(sessionText) &&
-            !string.Equals(sessionText, "자동", StringComparison.OrdinalIgnoreCase) &&
+            !IsAutomaticSessionText(sessionText) &&
             int.TryParse(sessionText, out int parsedSessionNo))
         {
             sessionNo = Mathf.Max(1, parsedSessionNo);
