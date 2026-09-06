@@ -762,6 +762,31 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private bool HasAllCalibrationCorners => hasCorner[0] && hasCorner[1] && hasCorner[2] && hasCorner[3];
     private bool IsCalibrated => HasAllCalibrationCorners && centerValidationComplete;
+    private bool IsPhantomDeviceConnected()
+    {
+        return hapticPlugin != null &&
+               hapticPlugin.isActiveAndEnabled &&
+               (hapticPlugin.DeviceHHD >= 0 ||
+                (!string.IsNullOrWhiteSpace(hapticPlugin.ModelType) &&
+                 !string.Equals(hapticPlugin.ModelType, "Not Connected", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private bool IsScreenOnlyFallbackActive()
+    {
+        return !IsPhantomDeviceConnected();
+    }
+
+    private static bool IsMouseFallbackSource(string sourceLabel)
+    {
+        return string.Equals(sourceLabel, "Mouse", StringComparison.Ordinal) ||
+               string.Equals(sourceLabel, "MouseFallback", StringComparison.Ordinal);
+    }
+
+    private bool CanUseUncalibratedMouseFallback(string sourceLabel)
+    {
+        return IsScreenOnlyFallbackActive() && IsMouseFallbackSource(sourceLabel);
+    }
+
     private bool IsTipOffsetCalibrationCollecting =>
         tipCalibrationRuntime != null && tipCalibrationRuntime.IsCalibrationCollecting;
     private bool IsAnyDeveloperCalibrationActive =>
@@ -1056,6 +1081,14 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (WasKeyPressed(coordinateOverlayKey))
             ToggleCoordinateOverlay();
+
+        if (IsScreenOnlyFallbackActive() &&
+            IsSharedXaiMode() &&
+            (stylusTip == null || !IsCalibrated))
+        {
+            EnsureAssistTarget();
+            UpdateSharedXaiMode();
+        }
 
         if (stylusTip == null)
         {
@@ -1940,8 +1973,10 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             BeginExperimentSession(experimentParticipantId, experimentSessionNo, false);
     }
 
-    private void BeginExperimentSessionFromPrompt(string participantId, int sessionNo, bool isPractice)
+    private void BeginExperimentSessionFromPrompt(string participantId, int sessionNo, bool isPractice, bool showConfidenceValue)
     {
+        confidenceValueVisible = showConfidenceValue;
+        confidenceGroup = showConfidenceValue ? "confidence_o" : "confidence_x";
         BeginExperimentSession(participantId, sessionNo, isPractice);
         experimentSessionPrompt = null;
         inputReadyTime = Time.time + startupInputDelay;
@@ -2017,6 +2052,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             ",\"session_no\":" + experimentSessionNo +
             ",\"run_type\":\"" + GetRunTypeLabel() + "\"" +
             ",\"is_practice\":" + (practiceSession ? "true" : "false") +
+            ",\"confidence_group\":\"" + EscapeLogString(confidenceGroup) + "\"" +
+            ",\"confidence_value_visible\":" + (confidenceValueVisible ? "true" : "false") +
             ",\"game_time_limit_seconds\":" + freeGameSessionSeconds.ToString("0.###", CultureInfo.InvariantCulture) +
             ",\"mode\":" + inputMode +
             ",\"mode_label\":\"" + EscapeLogString(GetInputModeLabel()) + "\"}");
@@ -3402,10 +3439,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private void ProcessScreenBoardInput()
     {
         if (IsAnyDeveloperCalibrationActive ||
-            !enableScreenTouchInput || unityBoard == null || unityBoard.boardRect == null)
+            (!enableScreenTouchInput && !IsScreenOnlyFallbackActive()) ||
+            unityBoard == null || unityBoard.boardRect == null)
             return;
 
-        if (touchPlaneCalibrationActive && !touchClassificationTestActive)
+        if (touchPlaneCalibrationActive && !touchClassificationTestActive && !IsScreenOnlyFallbackActive())
         {
             ProcessStableTouchPlaneCalibrationContact();
             return;
@@ -3456,7 +3494,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                           (mouse.leftButton.wasPressedThisFrame ||
                            (mousePressed && !inputSystemMousePressObserved));
         inputSystemMousePressObserved = mousePressed;
-        if (allowMouseFingerFallback && !handled && mouseBegan)
+        bool allowMouseFallbackInput = allowMouseFingerFallback || IsScreenOnlyFallbackActive();
+        if (allowMouseFallbackInput && !handled && mouseBegan)
             TryHandleScreenBoardTouch(
                 mouse.position.ReadValue(),
                 null,
@@ -3476,7 +3515,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             }
         }
 
-        if (allowMouseFingerFallback && !handled && Input.GetMouseButtonDown(0))
+        bool allowMouseFallbackInput = allowMouseFingerFallback || IsScreenOnlyFallbackActive();
+        if (allowMouseFallbackInput && !handled && Input.GetMouseButtonDown(0))
             TryHandleScreenBoardTouch(Input.mousePosition, null, "MouseFallback");
 #endif
     }
@@ -3758,7 +3798,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             return false;
 
         lastScreenTouchFrame = Time.frameCount;
-        if (touchPlaneCalibrationActive && !touchClassificationTestActive)
+        if (touchPlaneCalibrationActive && !touchClassificationTestActive && !IsScreenOnlyFallbackActive())
             return TryCaptureTouchPlaneCalibration(uv, cell, sourceLabel);
 
         TouchSourceClassification classification = ClassifyScreenTouchSource(sourceLabel, uv);
@@ -3914,7 +3954,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (touchClassificationTestActive)
             return;
 
-        if (!IsCalibrated)
+        if (!IsCalibrated && !CanUseUncalibratedMouseFallback(sourceLabel))
         {
             Debug.Log("[Calibration] Screen board touch ignored during calibration. Use the stylus lower button to save each corner.");
             return;
@@ -5546,9 +5586,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private string BuildStatusText()
     {
-        bool deviceConnected = hapticPlugin != null &&
-                               hapticPlugin.isActiveAndEnabled &&
-                               (hapticPlugin.DeviceHHD >= 0 || hapticPlugin.ModelType != "Not Connected");
+        bool deviceConnected = IsPhantomDeviceConnected();
 
         string next = GetNextCalibrationStepLabel();
         string game = unityBoard != null ? unityBoard.gameStatus : "Unknown";
@@ -7452,7 +7490,10 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private void UpdateSharedXaiMode()
     {
         bool visualOnlyControlledBaseline = controlledScenarioActive && inputMode == 0;
-        if (!IsSharedXaiMode() || unityBoard == null || (stylusTip == null && !visualOnlyControlledBaseline))
+        if (!IsSharedXaiMode() || unityBoard == null)
+            return;
+
+        if (stylusTip == null && !visualOnlyControlledBaseline && !IsScreenOnlyFallbackActive())
             return;
 
         if (newGameRestartPending || newGameReadyCoroutineRunning)
@@ -7502,7 +7543,9 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             }
             else if (physicalConflictPhase == PhysicalConflictPhase.ExpressingAiIntent)
                 UpdatePhysicalConflictAiIntentMotion();
-            else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive && inputMode != 1)
+            else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive &&
+                     inputMode != 1 &&
+                     IsPhantomDeviceConnected())
                 UpdateSharedXaiGuiding();
             return;
         }
@@ -9919,11 +9962,11 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
 
         string legend =
             "<b>" + Ui("화면 안내", "Screen Guide") + "</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My selected move")}</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My Initial Choice")}</b>\n" +
             $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>" +
             (IsControlledScenarioVisualContext() || !confidenceValueVisible
                 ? Ui("AI 추천 수", "AI recommendation")
-                : Ui("AI 추천 수 + 신뢰도 (%)", "AI recommendation + confidence (%)")) +
+                : Ui("AI 추천 수 + 신뢰도 (%)", "AI Recommendation + Confidence (%)")) +
             "</b>";
 
         if (ShouldShowXaiForceVisualization())
@@ -10508,12 +10551,12 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             return;
         }
 
-        if (hapticPlugin == null)
+        if (hapticPlugin == null || stylusTip == null || !IsPhantomDeviceConnected())
         {
             physicalConflictPhase = PhysicalConflictPhase.ExpressingAiIntent;
             aiIntentMotionStartedAt = Time.unscaledTime;
-            Debug.LogWarning("[Gomoku][Exp2] AI-intent motion cannot run because no HapticPlugin is assigned.");
-            CompletePhysicalConflictAiIntentMotion("device_unavailable");
+            Debug.LogWarning("[Gomoku][Exp2] AI-intent motion skipped because the Phantom device is unavailable; screen/mouse input remains enabled.");
+            CompletePhysicalConflictAiIntentMotion("screen_only_device_unavailable");
             return;
         }
 

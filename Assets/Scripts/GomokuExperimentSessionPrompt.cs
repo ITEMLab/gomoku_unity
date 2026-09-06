@@ -19,19 +19,25 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
     private RectTransform startButtonRect;
     private RectTransform practiceButtonRect;
     private RectTransform experimentButtonRect;
+    private RectTransform confidenceOnButtonRect;
+    private RectTransform confidenceOffButtonRect;
     private Image practiceButtonImage;
     private Image experimentButtonImage;
+    private Image confidenceOnButtonImage;
+    private Image confidenceOffButtonImage;
     private Canvas promptCanvas;
-    private Action<string, int, bool> onConfirmed;
+    private Action<string, int, bool, bool> onConfirmed;
     private bool runTypeSelected;
     private bool practiceSelected;
+    private bool confidenceSelected;
+    private bool confidenceValueVisibleSelected;
     private bool submitting;
     private bool useEnglishUi;
 
     public static GomokuExperimentSessionPrompt Show(
         Canvas canvas,
         string experimentId,
-        Action<string, int, bool> onConfirmed,
+        Action<string, int, bool, bool> onConfirmed,
         bool useEnglishUi = false)
     {
         if (canvas == null)
@@ -124,7 +130,7 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(500f, 420f);
+        panelRect.sizeDelta = new Vector2(500f, 510f);
 
         Image panelImage = panel.GetComponent<Image>();
         panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
@@ -150,15 +156,27 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         practiceButtonImage = practiceButton.GetComponent<Image>();
         experimentButtonImage = experimentButton.GetComponent<Image>();
 
-        startButton = CreateButton(panelRect, "StartButton", Ui("유형 선택 후 시작", "Start after Selecting Type"), new Vector2(0f, -306f), new Vector2(220f, 46f));
+        CreateText(panelRect, "ConfidenceLabel", Ui("신뢰도 표시 여부를 선택하세요", "Select confidence display"), new Vector2(0f, -292f), new Vector2(440f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button confidenceOnButton = CreateButton(panelRect, "ConfidenceOnButton", Ui("신뢰도 O", "Confidence O"), new Vector2(-100f, -340f), new Vector2(185f, 46f));
+        Button confidenceOffButton = CreateButton(panelRect, "ConfidenceOffButton", Ui("신뢰도 X", "Confidence X"), new Vector2(100f, -340f), new Vector2(185f, 46f));
+        confidenceOnButton.onClick.AddListener(() => SelectConfidenceVisibility(true));
+        confidenceOffButton.onClick.AddListener(() => SelectConfidenceVisibility(false));
+        confidenceOnButtonRect = confidenceOnButton.transform as RectTransform;
+        confidenceOffButtonRect = confidenceOffButton.transform as RectTransform;
+        confidenceOnButtonImage = confidenceOnButton.GetComponent<Image>();
+        confidenceOffButtonImage = confidenceOffButton.GetComponent<Image>();
+
+        startButton = CreateButton(panelRect, "StartButton", Ui("옵션 선택 후 시작", "Select Options First"), new Vector2(0f, -408f), new Vector2(240f, 46f));
         startButton.onClick.AddListener(Confirm);
         startButtonRect = startButton.transform as RectTransform;
         startButton.interactable = false;
 
         CreateText(panelRect, "Hint", Ui(
             "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용",
-            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -468f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
         UpdateRunTypeButtonVisuals();
+        UpdateConfidenceButtonVisuals();
+        UpdateStartButtonState();
     }
 
     private void Update()
@@ -242,6 +260,20 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             return true;
         }
 
+        if (confidenceOnButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(confidenceOnButtonRect, screenPoint, eventCamera))
+        {
+            SelectConfidenceVisibility(true);
+            return true;
+        }
+
+        if (confidenceOffButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(confidenceOffButtonRect, screenPoint, eventCamera))
+        {
+            SelectConfidenceVisibility(false);
+            return true;
+        }
+
         if (startButtonRect != null &&
             RectTransformUtility.RectangleContainsScreenPoint(startButtonRect, screenPoint, eventCamera))
         {
@@ -256,14 +288,28 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
     {
         practiceSelected = practice;
         runTypeSelected = true;
+        UpdateRunTypeButtonVisuals();
+        UpdateStartButtonState();
+    }
+
+    private void SelectConfidenceVisibility(bool visible)
+    {
+        confidenceValueVisibleSelected = visible;
+        confidenceSelected = true;
+        UpdateConfidenceButtonVisuals();
+        UpdateStartButtonState();
+    }
+
+    private void UpdateStartButtonState()
+    {
         if (startButton != null)
         {
-            startButton.interactable = true;
+            bool ready = runTypeSelected && confidenceSelected;
+            startButton.interactable = ready;
             Text label = startButton.GetComponentInChildren<Text>(true);
             if (label != null)
-                label.text = Ui("시작", "Start");
+                label.text = ready ? Ui("시작", "Start") : Ui("옵션 선택 후 시작", "Select Options First");
         }
-        UpdateRunTypeButtonVisuals();
     }
 
     private void UpdateRunTypeButtonVisuals()
@@ -276,11 +322,21 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             experimentButtonImage.color = runTypeSelected && !practiceSelected ? selected : inactive;
     }
 
+    private void UpdateConfidenceButtonVisuals()
+    {
+        Color inactive = new Color(0.34f, 0.38f, 0.46f, 1f);
+        Color selected = new Color(0.10f, 0.48f, 0.28f, 1f);
+        if (confidenceOnButtonImage != null)
+            confidenceOnButtonImage.color = confidenceSelected && confidenceValueVisibleSelected ? selected : inactive;
+        if (confidenceOffButtonImage != null)
+            confidenceOffButtonImage.color = confidenceSelected && !confidenceValueVisibleSelected ? selected : inactive;
+    }
+
     private void Confirm()
     {
         if (submitting)
             return;
-        if (!runTypeSelected)
+        if (!runTypeSelected || !confidenceSelected)
             return;
 
         submitting = true;
@@ -297,7 +353,7 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             sessionNo = Mathf.Max(1, parsedSessionNo);
         }
 
-        onConfirmed?.Invoke(participant, sessionNo, practiceSelected);
+        onConfirmed?.Invoke(participant, sessionNo, practiceSelected, confidenceValueVisibleSelected);
         Destroy(gameObject);
     }
 

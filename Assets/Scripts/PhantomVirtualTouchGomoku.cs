@@ -470,10 +470,16 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private RectTransform experimentPractice3ButtonRect;
     private RectTransform experimentPractice10ButtonRect;
     private RectTransform experimentActualButtonRect;
+    private RectTransform experimentConfidenceOnButtonRect;
+    private RectTransform experimentConfidenceOffButtonRect;
     private Image experimentPractice3ButtonImage;
     private Image experimentPractice10ButtonImage;
     private Image experimentActualButtonImage;
+    private Image experimentConfidenceOnButtonImage;
+    private Image experimentConfidenceOffButtonImage;
     private bool experimentRunTypeSelected;
+    private bool experimentConfidenceSelected;
+    private bool experimentConfidenceValueSelected;
     private ExperimentRunType experimentSelectedRunType = ExperimentRunType.Experiment;
     private ExperimentRunType currentRunType = ExperimentRunType.Experiment;
     private Canvas experimentPromptCanvas;
@@ -516,6 +522,31 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private bool HasAllCalibrationCorners => hasCorner[0] && hasCorner[1] && hasCorner[2] && hasCorner[3];
     private bool IsCalibrated => HasAllCalibrationCorners && centerValidationComplete;
+    private bool IsPhantomDeviceConnected()
+    {
+        return hapticPlugin != null &&
+               hapticPlugin.isActiveAndEnabled &&
+               (hapticPlugin.DeviceHHD >= 0 ||
+                (!string.IsNullOrWhiteSpace(hapticPlugin.ModelType) &&
+                 !string.Equals(hapticPlugin.ModelType, "Not Connected", StringComparison.OrdinalIgnoreCase)));
+    }
+
+    private bool IsScreenOnlyFallbackActive()
+    {
+        return !IsPhantomDeviceConnected();
+    }
+
+    private static bool IsMouseFallbackSource(string sourceLabel)
+    {
+        return string.Equals(sourceLabel, "Mouse", StringComparison.Ordinal) ||
+               string.Equals(sourceLabel, "MouseFallback", StringComparison.Ordinal);
+    }
+
+    private bool CanUseUncalibratedMouseFallback(string sourceLabel)
+    {
+        return IsScreenOnlyFallbackActive() && IsMouseFallbackSource(sourceLabel);
+    }
+
     private bool IsTipOffsetCalibrationCollecting =>
         tipCalibrationRuntime != null &&
         tipCalibrationRuntime.IsCalibrationCollecting;
@@ -794,6 +825,14 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         if (WasKeyPressed(virtualTouchKey))
             TriggerToggleStylusLowerButtonTouch();
+
+        if (IsScreenOnlyFallbackActive() &&
+            IsSharedXaiMode() &&
+            (stylusTip == null || !IsCalibrated))
+        {
+            EnsureAssistTarget();
+            UpdateSharedXaiMode();
+        }
 
         if (stylusTip == null)
         {
@@ -1296,6 +1335,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         experimentPromptActive = true;
         experimentPromptSubmitting = false;
         experimentPromptCanvas = canvas;
+        experimentRunTypeSelected = false;
+        experimentConfidenceSelected = false;
+        experimentConfidenceValueSelected = false;
 
         experimentSessionPrompt = new GameObject("Exp1ExperimentSessionPrompt", typeof(RectTransform), typeof(CanvasRenderer), typeof(Image));
         experimentSessionPrompt.transform.SetParent(canvas.transform, false);
@@ -1318,7 +1360,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(600f, 420f);
+        panelRect.sizeDelta = new Vector2(600f, 520f);
 
         Image panelImage = panel.GetComponent<Image>();
         panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
@@ -1345,22 +1387,34 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         experimentPractice10ButtonImage = practice10Button.GetComponent<Image>();
         experimentActualButtonImage = actualButton.GetComponent<Image>();
 
-        experimentStartButton = CreatePromptButton(panelRect, "StartButton", Ui("유형 선택 후 시작", "Start after Selecting Type"), new Vector2(0f, -306f), new Vector2(220f, 46f));
+        CreatePromptText(panelRect, "ConfidenceLabel", Ui("신뢰도 표시 여부를 선택하세요", "Select confidence display"), new Vector2(0f, -292f), new Vector2(540f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button confidenceOnButton = CreatePromptButton(panelRect, "ConfidenceOnButton", Ui("신뢰도 O", "Confidence O"), new Vector2(-100f, -340f), new Vector2(185f, 46f));
+        Button confidenceOffButton = CreatePromptButton(panelRect, "ConfidenceOffButton", Ui("신뢰도 X", "Confidence X"), new Vector2(100f, -340f), new Vector2(185f, 46f));
+        confidenceOnButton.onClick.AddListener(() => SelectExperimentConfidenceVisibility(true));
+        confidenceOffButton.onClick.AddListener(() => SelectExperimentConfidenceVisibility(false));
+        experimentConfidenceOnButtonRect = confidenceOnButton.transform as RectTransform;
+        experimentConfidenceOffButtonRect = confidenceOffButton.transform as RectTransform;
+        experimentConfidenceOnButtonImage = confidenceOnButton.GetComponent<Image>();
+        experimentConfidenceOffButtonImage = confidenceOffButton.GetComponent<Image>();
+
+        experimentStartButton = CreatePromptButton(panelRect, "StartButton", Ui("옵션 선택 후 시작", "Select Options First"), new Vector2(0f, -408f), new Vector2(240f, 46f));
         experimentStartButton.onClick.AddListener(ConfirmExperimentSessionPrompt);
         experimentStartButton.interactable = false;
         experimentStartButtonRect = experimentStartButton.transform as RectTransform;
 
         CreatePromptText(panelRect, "Hint", Ui(
             "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용",
-            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -368f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -468f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
         UpdateExperimentRunTypeVisuals();
+        UpdateExperimentConfidenceButtonVisuals();
+        UpdateExperimentStartButtonState();
     }
 
     private void ConfirmExperimentSessionPrompt()
     {
         if (!experimentPromptActive || experimentPromptSubmitting)
             return;
-        if (!experimentRunTypeSelected)
+        if (!experimentRunTypeSelected || !experimentConfidenceSelected)
             return;
 
         experimentPromptSubmitting = true;
@@ -1374,6 +1428,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             sessionNo = Mathf.Max(1, parsedSessionNo);
         }
 
+        confidenceValueVisible = experimentConfidenceValueSelected;
+        confidenceGroup = confidenceValueVisible ? "confidence_o" : "confidence_x";
         BeginExperimentSession(participant, sessionNo, experimentSelectedRunType);
 
         if (experimentSessionPrompt != null)
@@ -1387,9 +1443,13 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         experimentPractice3ButtonRect = null;
         experimentPractice10ButtonRect = null;
         experimentActualButtonRect = null;
+        experimentConfidenceOnButtonRect = null;
+        experimentConfidenceOffButtonRect = null;
         experimentPractice3ButtonImage = null;
         experimentPractice10ButtonImage = null;
         experimentActualButtonImage = null;
+        experimentConfidenceOnButtonImage = null;
+        experimentConfidenceOffButtonImage = null;
         experimentPromptCanvas = null;
         experimentPromptActive = false;
         inputReadyTime = Time.time + startupInputDelay;
@@ -1485,6 +1545,20 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             return true;
         }
 
+        if (experimentConfidenceOnButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(experimentConfidenceOnButtonRect, screenPoint, eventCamera))
+        {
+            SelectExperimentConfidenceVisibility(true);
+            return true;
+        }
+
+        if (experimentConfidenceOffButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(experimentConfidenceOffButtonRect, screenPoint, eventCamera))
+        {
+            SelectExperimentConfidenceVisibility(false);
+            return true;
+        }
+
         if (experimentStartButtonRect != null &&
             RectTransformUtility.RectangleContainsScreenPoint(experimentStartButtonRect, screenPoint, eventCamera))
         {
@@ -1499,14 +1573,28 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     {
         experimentSelectedRunType = runType;
         experimentRunTypeSelected = true;
+        UpdateExperimentRunTypeVisuals();
+        UpdateExperimentStartButtonState();
+    }
+
+    private void SelectExperimentConfidenceVisibility(bool visible)
+    {
+        experimentConfidenceValueSelected = visible;
+        experimentConfidenceSelected = true;
+        UpdateExperimentConfidenceButtonVisuals();
+        UpdateExperimentStartButtonState();
+    }
+
+    private void UpdateExperimentStartButtonState()
+    {
         if (experimentStartButton != null)
         {
-            experimentStartButton.interactable = true;
+            bool ready = experimentRunTypeSelected && experimentConfidenceSelected;
+            experimentStartButton.interactable = ready;
             Text label = experimentStartButton.GetComponentInChildren<Text>(true);
             if (label != null)
-                label.text = Ui("시작", "Start");
+                label.text = ready ? Ui("시작", "Start") : Ui("옵션 선택 후 시작", "Select Options First");
         }
-        UpdateExperimentRunTypeVisuals();
     }
 
     private void UpdateExperimentRunTypeVisuals()
@@ -1529,6 +1617,22 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             experimentActualButtonImage.color =
                 experimentRunTypeSelected &&
                 experimentSelectedRunType == ExperimentRunType.Experiment
+                    ? selected
+                    : inactive;
+    }
+
+    private void UpdateExperimentConfidenceButtonVisuals()
+    {
+        Color inactive = new Color(0.34f, 0.38f, 0.46f, 1f);
+        Color selected = new Color(0.10f, 0.48f, 0.28f, 1f);
+        if (experimentConfidenceOnButtonImage != null)
+            experimentConfidenceOnButtonImage.color =
+                experimentConfidenceSelected && experimentConfidenceValueSelected
+                    ? selected
+                    : inactive;
+        if (experimentConfidenceOffButtonImage != null)
+            experimentConfidenceOffButtonImage.color =
+                experimentConfidenceSelected && !experimentConfidenceValueSelected
                     ? selected
                     : inactive;
     }
@@ -1712,6 +1816,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             "\",\"session_no\":" + experimentSessionNo +
             ",\"run_type\":\"" + GetRunTypeLabel() + "\"" +
             ",\"is_practice\":" + (practiceSession ? "true" : "false") +
+            ",\"confidence_group\":\"" + EscapeLogString(confidenceGroup) + "\"" +
+            ",\"confidence_value_visible\":" + (confidenceValueVisible ? "true" : "false") +
             ",\"practice_duration_minutes\":" + GetPracticeDurationMinutes() +
             ",\"game_time_limit_seconds\":" + GetGameTimeLimitSeconds().ToString("0.###", CultureInfo.InvariantCulture) +
             ",\"mode\":" + inputMode +
@@ -2823,7 +2929,8 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void ProcessScreenBoardInput()
     {
-        if (!enableScreenTouchInput || unityBoard == null || unityBoard.boardRect == null)
+        if ((!enableScreenTouchInput && !IsScreenOnlyFallbackActive()) ||
+            unityBoard == null || unityBoard.boardRect == null)
             return;
 
         bool handled = false;
@@ -3007,7 +3114,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         currentCell = cell;
         currentUV = uv;
 
-        if (!IsCalibrated)
+        if (!IsCalibrated && !CanUseUncalibratedMouseFallback(sourceLabel))
         {
             Debug.Log("[Calibration] Screen board touch ignored during calibration. Use the stylus lower button to save each corner.");
             return;
@@ -4012,9 +4119,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private string BuildStatusText()
     {
-        bool deviceConnected = hapticPlugin != null &&
-                               hapticPlugin.isActiveAndEnabled &&
-                               (hapticPlugin.DeviceHHD >= 0 || hapticPlugin.ModelType != "Not Connected");
+        bool deviceConnected = IsPhantomDeviceConnected();
 
         string next = GetNextCalibrationStepLabel();
         string game = unityBoard != null ? unityBoard.gameStatus : "Unknown";
@@ -4941,7 +5046,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
     private void UpdateSharedXaiMode()
     {
-        if (!IsSharedXaiMode() || unityBoard == null || stylusTip == null)
+        if (!IsSharedXaiMode() || unityBoard == null)
+            return;
+
+        if (stylusTip == null && !IsScreenOnlyFallbackActive())
             return;
 
         if (newGameRestartPending || newGameReadyCoroutineRunning)
@@ -4969,7 +5077,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             }
             else if (physicalConflictPhase == PhysicalConflictPhase.ExpressingAiIntent)
                 UpdatePhysicalConflictAiIntentMotion();
-            else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive && IsXaiForceFeedbackMode())
+            else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive &&
+                     IsXaiForceFeedbackMode() &&
+                     IsPhantomDeviceConnected())
                 UpdateSharedXaiGuiding();
             return;
         }
@@ -5104,9 +5214,9 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         // Practice intentionally keeps every haptic output disabled. Actual
         // Exp1 conditions use Modes 4-9, where the AI-intent motion is enabled.
-        if (inputMode == 0 || hapticPlugin == null || stylusTip == null)
+        if (inputMode == 0 || !IsPhantomDeviceConnected() || hapticPlugin == null || stylusTip == null)
         {
-            CompletePhysicalConflictAiIntentMotion(inputMode == 0 ? "practice_no_haptics" : "device_unavailable");
+            CompletePhysicalConflictAiIntentMotion(inputMode == 0 ? "practice_no_haptics" : "screen_only_device_unavailable");
             return;
         }
 
@@ -6676,10 +6786,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
 
         string legend =
             "<b>" + Ui("화면 안내", "Screen Guide") + "</b>\n" +
-            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My selected move")}</b>\n" +
+            $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiUserIntentColor)}>●</color></size> <b>{Ui("내가 선택한 수", "My Initial Choice")}</b>\n" +
             $"<size=30><color=#{ColorUtility.ToHtmlStringRGB(xaiAiColor)}>●</color></size> <b>" +
             (explicitXaiDetailsVisible && confidenceValueVisible
-                ? Ui("AI 추천 수 + 신뢰도 (%)", "AI recommendation + confidence (%)")
+                ? Ui("AI 추천 수 + 신뢰도 (%)", "AI Recommendation + Confidence (%)")
                 : Ui("AI 추천 수", "AI recommendation")) +
             "</b>";
 

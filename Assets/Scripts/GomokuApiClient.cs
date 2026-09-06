@@ -1582,7 +1582,41 @@ public class GomokuApiClient : MonoBehaviour
             };
         }
 
-        if (TryExtractJsonFloatField(responseText, "candidate_win_rate", out float candidateWinRate))
+        if (TryExtractJsonFloatField(responseText, "confidence", out float confidence))
+        {
+            response.confidence = confidence;
+        }
+        else if (TryExtractJsonFloatField(responseText, "search_confidence", out float searchConfidence))
+        {
+            // KataGomo defines confidence as the selected move's share of
+            // root visits. Older Flask responses expose only this field name.
+            response.confidence = searchConfidence;
+        }
+
+        if (TryExtractJsonFloatField(responseText, "win_rate", out float winRate))
+        {
+            response.win_rate = winRate;
+        }
+        else if (TryExtractJsonFloatField(responseText, "comparison_recommended_winrate", out float recommendedWinRate))
+        {
+            response.win_rate = recommendedWinRate;
+            response.current_player_win_rate = recommendedWinRate;
+            response.has_current_player_win_rate = true;
+        }
+        else if (TryExtractJsonFloatField(responseText, "mover_winrate", out float moverWinRate))
+        {
+            response.win_rate = moverWinRate;
+            response.current_player_win_rate = moverWinRate;
+            response.has_current_player_win_rate = true;
+        }
+        else if (TryExtractJsonFloatField(responseText, "black_winrate", out float blackWinRate))
+        {
+            response.win_rate = blackWinRate;
+        }
+
+        if (TryExtractJsonFloatField(responseText, "candidate_win_rate", out float candidateWinRate) ||
+            TryExtractJsonFloatField(responseText, "candidate_winrate", out candidateWinRate) ||
+            TryExtractJsonFloatField(responseText, "comparison_played_winrate", out candidateWinRate))
         {
             response.candidate_win_rate = candidateWinRate;
             response.has_candidate_win_rate = true;
@@ -1594,7 +1628,9 @@ public class GomokuApiClient : MonoBehaviour
             response.has_ai_win_rate = true;
         }
 
-        if (TryExtractJsonFloatField(responseText, "current_player_win_rate", out float currentPlayerWinRate))
+        if (TryExtractJsonFloatField(responseText, "current_player_win_rate", out float currentPlayerWinRate) ||
+            TryExtractJsonFloatField(responseText, "comparison_recommended_winrate", out currentPlayerWinRate) ||
+            TryExtractJsonFloatField(responseText, "mover_winrate", out currentPlayerWinRate))
         {
             response.current_player_win_rate = currentPlayerWinRate;
             response.has_current_player_win_rate = true;
