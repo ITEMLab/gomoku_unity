@@ -373,6 +373,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private int pressSampleCount;
     private Vector2 currentUV;
     private Vector2Int currentCell;
+    private bool mouseBoardHoverValid;
     private bool aiServerConnected;
     private string aiServerStatus = "CHECKING";
     private string aiEngineStatus = "CHECKING";
@@ -826,12 +827,16 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (WasKeyPressed(virtualTouchKey))
             TriggerToggleStylusLowerButtonTouch();
 
-        if (IsScreenOnlyFallbackActive() &&
-            IsSharedXaiMode() &&
-            (stylusTip == null || !IsCalibrated))
+        if (IsScreenOnlyFallbackActive())
         {
-            EnsureAssistTarget();
-            UpdateSharedXaiMode();
+            if (IsSharedXaiMode())
+            {
+                EnsureAssistTarget();
+                UpdateSharedXaiMode();
+            }
+            UpdateForceTestOutputUi();
+            UpdateStatusText();
+            return;
         }
 
         if (stylusTip == null)
@@ -2933,6 +2938,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             unityBoard == null || unityBoard.boardRect == null)
             return;
 
+        UpdateScreenOnlyMouseHover();
         bool handled = false;
 
 #if ENABLE_INPUT_SYSTEM
@@ -2982,6 +2988,34 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         if (!handled && Input.GetMouseButtonDown(0))
             TryHandleScreenBoardTouch(Input.mousePosition, null, "Mouse", false);
 #endif
+    }
+
+    private void UpdateScreenOnlyMouseHover()
+    {
+        if (!IsScreenOnlyFallbackActive() || unityBoard == null)
+        {
+            mouseBoardHoverValid = false;
+            return;
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        Mouse mouse = Mouse.current;
+        mouseBoardHoverValid = mouse != null &&
+                               TryUpdateMouseBoardHover(mouse.position.ReadValue());
+#else
+        mouseBoardHoverValid = TryUpdateMouseBoardHover(Input.mousePosition);
+#endif
+    }
+
+    private bool TryUpdateMouseBoardHover(Vector2 screenPosition)
+    {
+        if (!unityBoard.TryScreenPointToCell(
+                screenPosition, null, out Vector2Int cell, out Vector2 uv))
+            return false;
+
+        currentCell = cell;
+        currentUV = uv;
+        return true;
     }
 
     private bool TryHandleScreenBoardTouch(Vector2 screenPosition, Camera eventCamera, string sourceLabel, bool detectStylusContact)
@@ -5078,8 +5112,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             else if (physicalConflictPhase == PhysicalConflictPhase.ExpressingAiIntent)
                 UpdatePhysicalConflictAiIntentMotion();
             else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive &&
-                     IsXaiForceFeedbackMode() &&
-                     IsPhantomDeviceConnected())
+                     IsXaiForceFeedbackMode())
                 UpdateSharedXaiGuiding();
             return;
         }
@@ -5394,7 +5427,10 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         // Latch every Attractive mode off near the target and require a wider
         // exit radius before re-enabling it. Reset the smoothed command
         // immediately so no residual force survives across the target.
-        Vector3 attractiveTargetDirection = CellToWorldPosition(xaiAiCell.y, xaiAiCell.x) - GetHapticTipWorldPosition();
+        Vector3 pointerWorld = IsScreenOnlyFallbackActive()
+            ? CellToWorldPosition(GetContinuousStylusCell())
+            : GetHapticTipWorldPosition();
+        Vector3 attractiveTargetDirection = CellToWorldPosition(xaiAiCell.y, xaiAiCell.x) - pointerWorld;
         bool suppressAttractive = IsXaiAttractForceMode() &&
                                    ShouldSuppressAttractive(attractiveTargetDirection);
         if (suppressAttractive)
@@ -5408,7 +5444,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
         else
             ClearXaiForceVisualization();
 
-        if (hapticPlugin == null)
+        if (!IsPhantomDeviceConnected())
             return;
 
         if (suppressAttractive)
@@ -5607,13 +5643,18 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
     private bool TryBuildSharedXaiForceState(out XaiForceState forceState)
     {
         forceState = new XaiForceState();
-        if (unityBoard == null || xaiAiCell.x < 0 || xaiAiCell.y < 0)
+        if (unityBoard == null || xaiAiCell.x < 0 || xaiAiCell.y < 0 ||
+            (IsScreenOnlyFallbackActive() && !mouseBoardHoverValid))
             return false;
 
         Vector2 stylusCell = GetContinuousStylusCell();
         Vector2 aiCell = new Vector2(xaiAiCell.x, xaiAiCell.y);
         Vector2 intentCell = new Vector2(xaiUserIntentCell.x, xaiUserIntentCell.y);
-        Vector3 stylusWorld = stylusTip != null ? GetHapticTipWorldPosition() : CellToWorldPosition(stylusCell);
+        Vector3 stylusWorld = IsScreenOnlyFallbackActive()
+            ? CellToWorldPosition(stylusCell)
+            : stylusTip != null
+                ? GetHapticTipWorldPosition()
+                : CellToWorldPosition(stylusCell);
         Vector3 stylusBoardWorld = CellToWorldPosition(stylusCell);
         Vector3 aiWorld = CellToWorldPosition(aiCell);
         Vector3 intentWorld = CellToWorldPosition(intentCell);
@@ -5634,7 +5675,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             float proximity01 = Smooth01(1f - Mathf.Clamp01(distance / rangeCells));
             Vector2 awayFromIntentCell = stylusCell - intentCell;
             Vector2 directionCell = awayFromIntentCell.sqrMagnitude > 0.0001f ? awayFromIntentCell.normalized : GetFallbackBlockDirection(intentCell, aiCell);
-            Vector2 vectorEndCell = intentCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
+            Vector2 vectorEndCell = stylusCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
             if (IsForceTestMode())
             {
                 forceState.anchorWorld = stylusWorld + direction * Mathf.Max(0f, xaiBlockAnchorLeadCells) * cellWorldSize;
@@ -5653,7 +5694,7 @@ public class PhantomVirtualTouchToGomoku : MonoBehaviour
             forceState.fieldRadiusCells = rangeCells;
             forceState.fieldColor = xaiBlockFieldColor;
             forceState.vectorColor = xaiBlockVectorColor;
-            forceState.vectorStartCell = intentCell;
+            forceState.vectorStartCell = stylusCell;
             forceState.vectorEndCell = vectorEndCell;
             return true;
         }

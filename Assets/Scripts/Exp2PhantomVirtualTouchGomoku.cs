@@ -581,6 +581,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private int pressSampleCount;
     private Vector2 currentUV;
     private Vector2Int currentCell;
+    private bool mouseBoardHoverValid;
     private bool aiServerConnected;
     private string aiServerStatus = "CHECKING";
     private string aiEngineStatus = "CHECKING";
@@ -1082,12 +1083,15 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (WasKeyPressed(coordinateOverlayKey))
             ToggleCoordinateOverlay();
 
-        if (IsScreenOnlyFallbackActive() &&
-            IsSharedXaiMode() &&
-            (stylusTip == null || !IsCalibrated))
+        if (IsScreenOnlyFallbackActive())
         {
-            EnsureAssistTarget();
-            UpdateSharedXaiMode();
+            if (IsSharedXaiMode())
+            {
+                EnsureAssistTarget();
+                UpdateSharedXaiMode();
+            }
+            UpdateStatusText();
+            return;
         }
 
         if (stylusTip == null)
@@ -3443,6 +3447,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             unityBoard == null || unityBoard.boardRect == null)
             return;
 
+        UpdateScreenOnlyMouseHover();
         if (touchPlaneCalibrationActive && !touchClassificationTestActive && !IsScreenOnlyFallbackActive())
         {
             ProcessStableTouchPlaneCalibrationContact();
@@ -3519,6 +3524,34 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         if (allowMouseFallbackInput && !handled && Input.GetMouseButtonDown(0))
             TryHandleScreenBoardTouch(Input.mousePosition, null, "MouseFallback");
 #endif
+    }
+
+    private void UpdateScreenOnlyMouseHover()
+    {
+        if (!IsScreenOnlyFallbackActive() || unityBoard == null)
+        {
+            mouseBoardHoverValid = false;
+            return;
+        }
+
+#if ENABLE_INPUT_SYSTEM
+        Mouse mouse = Mouse.current;
+        mouseBoardHoverValid = mouse != null &&
+                               TryUpdateMouseBoardHover(mouse.position.ReadValue());
+#else
+        mouseBoardHoverValid = TryUpdateMouseBoardHover(Input.mousePosition);
+#endif
+    }
+
+    private bool TryUpdateMouseBoardHover(Vector2 screenPosition)
+    {
+        if (!unityBoard.TryScreenPointToCell(
+                screenPosition, null, out Vector2Int cell, out Vector2 uv))
+            return false;
+
+        currentCell = cell;
+        currentUV = uv;
+        return true;
     }
 
     private void ResetScreenInputPressObservation()
@@ -7544,8 +7577,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             else if (physicalConflictPhase == PhysicalConflictPhase.ExpressingAiIntent)
                 UpdatePhysicalConflictAiIntentMotion();
             else if (physicalConflictPhase == PhysicalConflictPhase.FeedbackActive &&
-                     inputMode != 1 &&
-                     IsPhantomDeviceConnected())
+                     inputMode != 1)
                 UpdateSharedXaiGuiding();
             return;
         }
@@ -7715,7 +7747,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
         else
             ClearXaiForceVisualization();
 
-        if (hapticPlugin == null)
+        if (!IsPhantomDeviceConnected())
             return;
 
         if (xaiCurrentSpringMagnitude <= 0.00001f)
@@ -7742,13 +7774,18 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
     private bool TryBuildSharedXaiForceState(out XaiForceState forceState)
     {
         forceState = new XaiForceState();
-        if (unityBoard == null || xaiAiCell.x < 0 || xaiAiCell.y < 0)
+        if (unityBoard == null || xaiAiCell.x < 0 || xaiAiCell.y < 0 ||
+            (IsScreenOnlyFallbackActive() && !mouseBoardHoverValid))
             return false;
 
         Vector2 stylusCell = GetContinuousStylusCell();
         Vector2 aiCell = new Vector2(xaiAiCell.x, xaiAiCell.y);
         Vector2 intentCell = new Vector2(xaiUserIntentCell.x, xaiUserIntentCell.y);
-        Vector3 stylusWorld = stylusTip != null ? GetHapticTipWorldPosition() : CellToWorldPosition(stylusCell);
+        Vector3 stylusWorld = IsScreenOnlyFallbackActive()
+            ? CellToWorldPosition(stylusCell)
+            : stylusTip != null
+                ? GetHapticTipWorldPosition()
+                : CellToWorldPosition(stylusCell);
         Vector3 stylusBoardWorld = CellToWorldPosition(stylusCell);
         Vector3 aiWorld = CellToWorldPosition(aiCell);
         Vector3 intentWorld = CellToWorldPosition(intentCell);
@@ -7825,8 +7862,8 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
             forceState.fieldRadiusCells = Mathf.Max(0.1f, xaiBlockRangeCells);
             forceState.fieldColor = xaiBlockFieldColor;
             forceState.vectorColor = xaiBlockVectorColor;
-            forceState.vectorStartCell = intentCell;
-            forceState.vectorEndCell = intentCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
+            forceState.vectorStartCell = stylusCell;
+            forceState.vectorEndCell = stylusCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
         }
         else if (xaiHapticFeedbackMode == XaiHapticFeedbackMode.Mixed)
         {
@@ -9192,7 +9229,7 @@ public class Exp2PhantomVirtualTouchToGomoku : MonoBehaviour
                     Vector2 directionCell = forceState.repulsiveVectorCellDirection.sqrMagnitude > 0.0001f
                         ? forceState.repulsiveVectorCellDirection.normalized
                         : Vector2.right;
-                    vectorStartCell = forceState.repulsiveFieldCenterCell;
+                    vectorStartCell = stylusCell;
                     vectorEndCell = vectorStartCell + directionCell * Mathf.Max(0f, xaiBlockAnchorLeadCells);
                     displayedMagnitude = ClampXaiGuidanceForce(forceState.repulsiveForceWorldNewtons).magnitude;
                     displayedVectorColor = xaiBlockVectorColor;
