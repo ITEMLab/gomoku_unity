@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Concurrent;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Globalization;
 using System.IO;
@@ -9,11 +10,18 @@ using UnityEngine;
 
 public class GomokuExperimentLogger : MonoBehaviour
 {
-    private const string EventHeader = "timestamp_local,t_mono_ms,participant_id,session_id,xai_cond,haptic_cond,game_no,move_no,event_type,payload_json";
+    public const string CurrentSchemaVersion = "2.6.0";
+
+    private const string LegacyEventHeader = "timestamp_local,t_mono_ms,participant_id,session_id,xai_cond,haptic_cond,game_no,move_no,event_type,payload_json";
+    private const string EventHeader = LegacyEventHeader + ",block_id,run_id";
     private const string ObsoleteUtcEventHeader = "timestamp_utc,t_mono_ms,participant_id,session_id,xai_cond,haptic_cond,game_no,move_no,event_type,payload_json";
     private const string LegacyHapticHeader = "t_mono_ms,stylus_x,stylus_y,stylus_z,vel_x,vel_y,vel_z,cmd_force_x,cmd_force_y,cmd_force_z,forcefield_active,target_cell_x,target_cell_y,move_no";
     private const string TipHapticHeader = "t_mono_ms,stylus_x,stylus_y,stylus_z,vel_x,vel_y,vel_z,cmd_force_x,cmd_force_y,cmd_force_z,forcefield_active,target_cell_x,target_cell_y,move_no,tip_x,tip_y,tip_z";
-    private const string HapticHeader = "t_mono_ms,stylus_x,stylus_y,stylus_z,vel_x,vel_y,vel_z,cmd_force_x,cmd_force_y,cmd_force_z,forcefield_active,target_cell_x,target_cell_y,move_no,tip_x,tip_y,tip_z,actual_force_x,actual_force_y,actual_force_z,actual_force_n";
+    private const string PreviousHapticHeader = "t_mono_ms,stylus_x,stylus_y,stylus_z,vel_x,vel_y,vel_z,cmd_force_x,cmd_force_y,cmd_force_z,forcefield_active,target_cell_x,target_cell_y,move_no,tip_x,tip_y,tip_z,actual_force_x,actual_force_y,actual_force_z,actual_force_n";
+    private const string HapticHeader = PreviousHapticHeader +
+        ",timestamp_local,experiment_id,block_id,game_no,mode,mode_label,phase,forcefield_type,force_reference_kind,force_reference_x,force_reference_y,force_reference_z,touch_contact,stylus_button_pressed,device_connected,frame_delta_ms,sample_delta_ms,mid_air_target_active,mid_air_target_x,mid_air_target_y,mid_air_target_z" +
+        ",gimbal_x,gimbal_y,gimbal_z,gimbal_world_x,gimbal_world_y,gimbal_world_z,run_id,move_event_id,trial_id" +
+        ",touch_input_type,touch_classification_method,touch_classification_reliable";
     private static readonly Encoding Utf8WithBom = new UTF8Encoding(true);
     private static readonly byte[] Utf8Bom = Utf8WithBom.GetPreamble();
     private static readonly CultureInfo Inv = CultureInfo.InvariantCulture;
@@ -26,12 +34,23 @@ public class GomokuExperimentLogger : MonoBehaviour
     public int sessionNo = 0;
     public string sessionId = "";
     public string orderPos = "";
+    [Tooltip("Join key shared with the post-condition questionnaire (for example B01).")]
+    public string blockId = "unassigned";
+    public string confidenceGroup = "unassigned";
+    public string hapticOrder = "unassigned";
+    public string session2ModeOrder = "unassigned";
+    public string buildCommitHash = "unknown";
+    public string engineVersion = "unknown";
+    public string modelVersion = "unknown";
     public int randomSeed = 0;
-    public string schemaVersion = "1.0.0";
+    public string schemaVersion = CurrentSchemaVersion;
     public string intendedMoveRule = "first selected cell; conflict intent fixed on first non-AI recommendation selection";
 
     [Header("Output")]
+    [Tooltip("Data root (for example ...\\data) or a legacy experiment folder (...\\data\\Exp1). Participant IDs are saved exactly as entered after path sanitization. IDs beginning with P are stored under Pilot; all other IDs are stored under Main.")]
     public string logDirectory = @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data";
+    [Tooltip("Optional filename suffix used to keep run variants in separate files within the same session directory.")]
+    public string fileNameTag = "";
 
     public string XaiCondition { get; private set; } = "off";
     public string HapticCondition { get; private set; } = "none";
@@ -40,21 +59,100 @@ public class GomokuExperimentLogger : MonoBehaviour
 
     private readonly ConcurrentQueue<string> eventQueue = new ConcurrentQueue<string>();
     private readonly ConcurrentQueue<string> hapticQueue = new ConcurrentQueue<string>();
+    private readonly ConcurrentQueue<string> apiQueue = new ConcurrentQueue<string>();
     private readonly Stopwatch stopwatch = new Stopwatch();
     private Thread workerThread;
     private volatile bool workerRunning;
+    private volatile string lastError = string.Empty;
     private bool initialized;
     private bool stopped;
     private string eventLogPath;
     private string hapticStreamPath;
+    private string apiLogPath;
     private string sessionLogDirectory;
+    private string runId;
+    private readonly Dictionary<string, HapticMoveAccumulator> hapticMoveAccumulators = new Dictionary<string, HapticMoveAccumulator>();
 
     public long MonoMs => stopwatch.ElapsedMilliseconds;
     public string ExperimentCode => BuildExperimentCode(experimentId);
     public string ParticipantCode => BuildParticipantCode(participantId);
+    public string StudyPhaseCode => BuildStudyPhaseCode(participantId);
     public string SessionCode => BuildSessionCode(sessionNo);
     public string SessionId => ExperimentCode + "_" + ParticipantCode + "_" + SessionCode;
+    public string SessionFileStem
+    {
+        get
+        {
+            string tag = SanitizePathSegment(fileNameTag);
+            return string.IsNullOrWhiteSpace(tag) ? SessionId : SessionId + "_" + tag;
+        }
+    }
+    public string ExperimentLogDirectory => BuildExperimentDirectory(logDirectory, experimentId, participantId);
     public string SessionLogDirectory => sessionLogDirectory;
+    public string RunId => runId;
+    public bool IsInitialized => initialized;
+    public bool IsStopped => stopped;
+    public bool IsWorkerAlive => workerThread != null && workerThread.IsAlive;
+    public string LastError => lastError;
+    public string EventLogPath => eventLogPath;
+    public string HapticStreamPath => hapticStreamPath;
+    public string ApiLogPath => apiLogPath;
+
+    public struct HapticSampleMetadata
+    {
+        public string mode;
+        public string modeLabel;
+        public string phase;
+        public string forcefieldType;
+        public string forceReferenceKind;
+        public Vector3 forceReferenceWorld;
+        public bool touchContact;
+        public bool stylusButtonPressed;
+        public bool deviceConnected;
+        public float frameDeltaMs;
+        public float sampleDeltaMs;
+        public int gameNo;
+        public bool midAirTargetActive;
+        public Vector3 midAirTargetWorld;
+        /// <summary>Raw gimbal-joint translation from the device pose, in device coordinates (mm).</summary>
+        public Vector3 gimbalDeviceMm;
+        /// <summary>Raw gimbal-joint position transformed into Unity world coordinates (m).</summary>
+        public Vector3 gimbalWorld;
+        public string moveEventId;
+        public string trialId;
+        /// <summary>Normalized active contact source: none, hand, pen, mouse, or unknown.</summary>
+        public string touchInputType;
+        public string touchClassificationMethod;
+        public bool touchClassificationReliable;
+    }
+
+    /// <summary>Time-integrated force-field summary for one game move.</summary>
+    public struct HapticMoveSummary
+    {
+        public bool hasSamples;
+        public int sampleCount;
+        public float forceImpulseNs;
+        public float actualForceImpulseNs;
+        public float maxForceN;
+        public float meanForceN;
+        public float actualMeanForceN;
+        public float dwellTimeMs;
+        public int directionReversalCount;
+    }
+
+    private sealed class HapticMoveAccumulator
+    {
+        public int sampleCount;
+        public float forceImpulseNs;
+        public float actualForceImpulseNs;
+        public float maxForceN;
+        public float weightedForceSum;
+        public float weightedActualForceSum;
+        public float dwellSeconds;
+        public int directionReversalCount;
+        public Vector3 lastNonZeroForce;
+        public bool hasLastNonZeroForce;
+    }
 
     private void Awake()
     {
@@ -77,29 +175,116 @@ public class GomokuExperimentLogger : MonoBehaviour
         if (initialized || !loggingEnabled)
             return;
 
-        initialized = true;
+        lastError = string.Empty;
         stopped = false;
 
-        sessionId = SessionId;
-
-        if (randomSeed == 0)
-            randomSeed = Environment.TickCount;
-
-        sessionLogDirectory = Path.Combine(logDirectory, ExperimentCode, ParticipantCode, SessionCode);
-        Directory.CreateDirectory(sessionLogDirectory);
-        eventLogPath = Path.Combine(sessionLogDirectory, SessionId + "_log.csv");
-        hapticStreamPath = Path.Combine(sessionLogDirectory, SessionId + "_haptic_stream.csv");
-        EnsureHeader(eventLogPath, EventHeader);
-        EnsureHeader(hapticStreamPath, HapticHeader);
-
-        stopwatch.Start();
-        workerRunning = true;
-        workerThread = new Thread(WorkerLoop)
+        try
         {
-            IsBackground = true,
-            Name = "GomokuExperimentLogger"
-        };
-        workerThread.Start();
+            sessionId = SessionId;
+            runId = Guid.NewGuid().ToString("N");
+
+            if (randomSeed == 0)
+                randomSeed = Environment.TickCount;
+
+            sessionLogDirectory = Path.Combine(ExperimentLogDirectory, ParticipantCode, SessionCode);
+            Directory.CreateDirectory(sessionLogDirectory);
+            eventLogPath = Path.Combine(sessionLogDirectory, SessionFileStem + "_log.csv");
+            hapticStreamPath = Path.Combine(sessionLogDirectory, SessionFileStem + "_haptic_stream.csv");
+            apiLogPath = Path.Combine(sessionLogDirectory, SessionFileStem + "_api_log.jsonl");
+            EnsureHeader(eventLogPath, EventHeader);
+            EnsureHeader(hapticStreamPath, HapticHeader);
+
+            stopwatch.Restart();
+            workerRunning = true;
+            workerThread = new Thread(WorkerLoop)
+            {
+                IsBackground = true,
+                Name = "GomokuExperimentLogger"
+            };
+            workerThread.Start();
+            initialized = true;
+        }
+        catch (Exception ex)
+        {
+            initialized = false;
+            stopped = true;
+            workerRunning = false;
+            lastError = "Initialization failed: " + ex.Message;
+            UnityEngine.Debug.LogError("[Gomoku][Logging] " + lastError);
+        }
+    }
+
+    public bool TryGetHealth(out string detail)
+    {
+        if (!loggingEnabled)
+        {
+            detail = "loggingEnabled is OFF";
+            return false;
+        }
+
+        if (!string.IsNullOrWhiteSpace(lastError))
+        {
+            detail = lastError;
+            return false;
+        }
+
+        if (!initialized)
+        {
+            detail = "logger is not initialized";
+            return false;
+        }
+
+        if (stopped)
+        {
+            detail = "logger has stopped";
+            return false;
+        }
+
+        if (!workerRunning || workerThread == null || !workerThread.IsAlive)
+        {
+            detail = "log writer thread is not running";
+            return false;
+        }
+
+        try
+        {
+            if (string.IsNullOrWhiteSpace(eventLogPath))
+            {
+                detail = "event log path is empty";
+                return false;
+            }
+
+            string expectedDirectory = Path.Combine(ExperimentLogDirectory, ParticipantCode, SessionCode);
+            string expectedEventLogPath = Path.Combine(expectedDirectory, SessionFileStem + "_log.csv");
+            if (!string.Equals(
+                    Path.GetFullPath(eventLogPath),
+                    Path.GetFullPath(expectedEventLogPath),
+                    StringComparison.OrdinalIgnoreCase))
+            {
+                detail = "logger identity changed but writer still targets " + Path.GetFileName(eventLogPath);
+                return false;
+            }
+
+            if (!File.Exists(eventLogPath))
+            {
+                detail = "event log file was not created";
+                return false;
+            }
+
+            if (string.IsNullOrWhiteSpace(hapticStreamPath) || !File.Exists(hapticStreamPath))
+            {
+                detail = "haptic stream file was not created";
+                return false;
+            }
+        }
+        catch (Exception ex)
+        {
+            detail = "log file check failed: " + ex.Message;
+            return false;
+        }
+
+        detail = "OK: " + Path.GetFileName(eventLogPath);
+        return true;
     }
 
     public void SetConditions(string xaiCond, string hapticCond)
@@ -127,9 +312,48 @@ public class GomokuExperimentLogger : MonoBehaviour
             gameNo.HasValue ? gameNo.Value.ToString(Inv) : "",
             moveNo.HasValue ? moveNo.Value.ToString(Inv) : "",
             Csv(eventType),
-            Csv(string.IsNullOrWhiteSpace(payloadJson) ? "{}" : payloadJson));
+            Csv(string.IsNullOrWhiteSpace(payloadJson) ? "{}" : payloadJson),
+            Csv(blockId),
+            Csv(runId));
 
         eventQueue.Enqueue(line);
+    }
+
+    public void LogApiExchange(string recordType, GomokuApiClient.ApiExchangeRecord record)
+    {
+        if (!loggingEnabled || record == null)
+            return;
+
+        InitializeIfNeeded();
+        if (!initialized)
+            return;
+
+        apiQueue.Enqueue(JsonObject(
+            JsonStringField("record_type", recordType),
+            JsonStringField("log_schema_version", CurrentSchemaVersion),
+            JsonStringField("timestamp_local", DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", Inv)),
+            JsonLongField("t_mono_ms", MonoMs),
+            JsonStringField("experiment_id", ExperimentCode),
+            JsonStringField("participant_id", ParticipantCode),
+            JsonIntField("session_no", sessionNo),
+            JsonStringField("block_id", blockId),
+            JsonStringField("run_id", string.IsNullOrWhiteSpace(record.run_id) ? runId : record.run_id),
+            JsonIntField("game_no", record.game_no),
+            JsonIntField("move_no", record.move_no),
+            JsonStringField("move_event_id", record.move_event_id),
+            JsonStringField("trial_id", record.trial_id),
+            JsonIntField("request_seq", record.request_seq),
+            JsonStringField("request_id", record.request_id),
+            JsonStringField("endpoint", record.endpoint),
+            JsonStringField("url", record.url),
+            JsonStringField("board_hash", record.board_hash),
+            JsonStringField("request_json", record.request_json),
+            JsonStringField("response_raw", record.response_raw),
+            JsonLongField("latency_ms", record.latency_ms),
+            JsonLongField("http_status", record.http_status),
+            JsonBoolField("success", record.success),
+            JsonIntField("retry_count", record.retry_count),
+            JsonStringField("error", record.error)));
     }
 
     public void LogHapticSample(
@@ -142,6 +366,22 @@ public class GomokuExperimentLogger : MonoBehaviour
         int moveNo,
         Vector3 tipDeviceMm,
         Vector3 actualForceNewtons)
+    {
+        LogHapticSample(stylus, velocity, commandedForce, forcefieldActive, targetCellX, targetCellY,
+            moveNo, tipDeviceMm, actualForceNewtons, default(HapticSampleMetadata));
+    }
+
+    public void LogHapticSample(
+        Vector3 stylus,
+        Vector3 velocity,
+        Vector3 commandedForce,
+        bool forcefieldActive,
+        int targetCellX,
+        int targetCellY,
+        int moveNo,
+        Vector3 tipDeviceMm,
+        Vector3 actualForceNewtons,
+        HapticSampleMetadata metadata)
     {
         if (!loggingEnabled)
             return;
@@ -171,9 +411,114 @@ public class GomokuExperimentLogger : MonoBehaviour
             F(actualForceNewtons.x),
             F(actualForceNewtons.y),
             F(actualForceNewtons.z),
-            F(actualForceNewtons.magnitude));
+            F(actualForceNewtons.magnitude),
+            Csv(DateTimeOffset.Now.ToString("yyyy-MM-dd'T'HH:mm:ss.fffzzz", Inv)),
+            Csv(ExperimentCode),
+            Csv(blockId),
+            metadata.gameNo > 0 ? metadata.gameNo.ToString(Inv) : "",
+            Csv(metadata.mode),
+            Csv(metadata.modeLabel),
+            Csv(string.IsNullOrWhiteSpace(metadata.phase) ? "idle" : metadata.phase),
+            Csv(string.IsNullOrWhiteSpace(metadata.forcefieldType) ? "none" : metadata.forcefieldType),
+            Csv(string.IsNullOrWhiteSpace(metadata.forceReferenceKind) ? "none" : metadata.forceReferenceKind),
+            F(metadata.forceReferenceWorld.x),
+            F(metadata.forceReferenceWorld.y),
+            F(metadata.forceReferenceWorld.z),
+            metadata.touchContact ? "1" : "0",
+            metadata.stylusButtonPressed ? "1" : "0",
+            metadata.deviceConnected ? "1" : "0",
+            F(metadata.frameDeltaMs),
+            F(metadata.sampleDeltaMs),
+            metadata.midAirTargetActive ? "1" : "0",
+            metadata.midAirTargetActive ? F(metadata.midAirTargetWorld.x) : "",
+            metadata.midAirTargetActive ? F(metadata.midAirTargetWorld.y) : "",
+            metadata.midAirTargetActive ? F(metadata.midAirTargetWorld.z) : "",
+            F(metadata.gimbalDeviceMm.x),
+            F(metadata.gimbalDeviceMm.y),
+            F(metadata.gimbalDeviceMm.z),
+            F(metadata.gimbalWorld.x),
+            F(metadata.gimbalWorld.y),
+            F(metadata.gimbalWorld.z),
+            Csv(runId),
+            Csv(metadata.moveEventId),
+            Csv(metadata.trialId),
+            Csv(string.IsNullOrWhiteSpace(metadata.touchInputType) ? "none" : metadata.touchInputType),
+            Csv(string.IsNullOrWhiteSpace(metadata.touchClassificationMethod) ? "none" : metadata.touchClassificationMethod),
+            metadata.touchClassificationReliable ? "1" : "0");
 
         hapticQueue.Enqueue(line);
+        AccumulateHapticMoveSummary(metadata.gameNo, moveNo, commandedForce, actualForceNewtons,
+            forcefieldActive, metadata.sampleDeltaMs);
+    }
+
+    /// <summary>
+    /// Returns the current force-field summary without clearing it. The raw
+    /// haptic stream remains the source of truth for offline recomputation.
+    /// </summary>
+    public HapticMoveSummary GetHapticMoveSummary(int gameNo, int moveNo)
+    {
+        HapticMoveSummary summary = default(HapticMoveSummary);
+        if (gameNo <= 0 || moveNo <= 0 || !hapticMoveAccumulators.TryGetValue(HapticMoveKey(gameNo, moveNo), out HapticMoveAccumulator accumulator))
+            return summary;
+
+        summary.hasSamples = accumulator.sampleCount > 0;
+        summary.sampleCount = accumulator.sampleCount;
+        summary.forceImpulseNs = accumulator.forceImpulseNs;
+        summary.actualForceImpulseNs = accumulator.actualForceImpulseNs;
+        summary.maxForceN = accumulator.maxForceN;
+        summary.meanForceN = accumulator.dwellSeconds > 0f
+            ? accumulator.weightedForceSum / accumulator.dwellSeconds
+            : 0f;
+        summary.actualMeanForceN = accumulator.dwellSeconds > 0f
+            ? accumulator.weightedActualForceSum / accumulator.dwellSeconds
+            : 0f;
+        summary.dwellTimeMs = accumulator.dwellSeconds * 1000f;
+        summary.directionReversalCount = accumulator.directionReversalCount;
+        return summary;
+    }
+
+    public void DiscardHapticMoveSummary(int gameNo, int moveNo)
+    {
+        hapticMoveAccumulators.Remove(HapticMoveKey(gameNo, moveNo));
+    }
+
+    private void AccumulateHapticMoveSummary(int gameNo, int moveNo, Vector3 commandedForce,
+        Vector3 actualForce, bool forcefieldActive, float sampleDeltaMs)
+    {
+        if (!forcefieldActive || gameNo <= 0 || moveNo <= 0)
+            return;
+
+        string key = HapticMoveKey(gameNo, moveNo);
+        if (!hapticMoveAccumulators.TryGetValue(key, out HapticMoveAccumulator accumulator))
+        {
+            accumulator = new HapticMoveAccumulator();
+            hapticMoveAccumulators[key] = accumulator;
+        }
+
+        // Ignore unreasonable gaps caused by pauses/device disconnects. They
+        // are still present in the raw stream and quality events for auditing.
+        float dtSeconds = Mathf.Clamp(sampleDeltaMs, 0f, 100f) / 1000f;
+        float commandMagnitude = commandedForce.magnitude;
+        float actualMagnitude = actualForce.magnitude;
+        accumulator.sampleCount++;
+        accumulator.maxForceN = Mathf.Max(accumulator.maxForceN, commandMagnitude, actualMagnitude);
+        accumulator.forceImpulseNs += commandMagnitude * dtSeconds;
+        accumulator.actualForceImpulseNs += actualMagnitude * dtSeconds;
+        accumulator.weightedForceSum += commandMagnitude * dtSeconds;
+        accumulator.weightedActualForceSum += actualMagnitude * dtSeconds;
+        accumulator.dwellSeconds += dtSeconds;
+        if (commandMagnitude > 0.0001f)
+        {
+            if (accumulator.hasLastNonZeroForce && Vector3.Dot(accumulator.lastNonZeroForce, commandedForce) < 0f)
+                accumulator.directionReversalCount++;
+            accumulator.lastNonZeroForce = commandedForce;
+            accumulator.hasLastNonZeroForce = true;
+        }
+    }
+
+    private static string HapticMoveKey(int gameNo, int moveNo)
+    {
+        return gameNo.ToString(Inv) + ":" + moveNo.ToString(Inv);
     }
 
     public void StopAndFlush()
@@ -187,15 +532,31 @@ public class GomokuExperimentLogger : MonoBehaviour
         if (workerThread != null && workerThread.IsAlive)
             workerThread.Join(2500);
 
-        DrainOnce();
+        try
+        {
+            DrainOnce();
+        }
+        catch (Exception ex)
+        {
+            lastError = "Final log flush failed: " + ex.Message;
+            UnityEngine.Debug.LogError("[Gomoku][Logging] " + lastError);
+        }
     }
 
     private void WorkerLoop()
     {
-        while (workerRunning || !eventQueue.IsEmpty || !hapticQueue.IsEmpty)
+        try
         {
-            DrainOnce();
-            Thread.Sleep(1000);
+            while (workerRunning || !eventQueue.IsEmpty || !hapticQueue.IsEmpty || !apiQueue.IsEmpty)
+            {
+                DrainOnce();
+                Thread.Sleep(1000);
+            }
+        }
+        catch (Exception ex)
+        {
+            lastError = "Log writer failed: " + ex.Message;
+            workerRunning = false;
         }
     }
 
@@ -206,6 +567,9 @@ public class GomokuExperimentLogger : MonoBehaviour
 
         if (!string.IsNullOrEmpty(hapticStreamPath))
             DrainQueue(hapticQueue, hapticStreamPath);
+
+        if (!string.IsNullOrEmpty(apiLogPath))
+            DrainQueue(apiQueue, apiLogPath);
     }
 
     private static void DrainQueue(ConcurrentQueue<string> queue, string path)
@@ -228,32 +592,51 @@ public class GomokuExperimentLogger : MonoBehaviour
         if (string.IsNullOrWhiteSpace(value))
             value = "000";
 
-        return value.StartsWith("P", StringComparison.OrdinalIgnoreCase) ? "P" + value.Substring(1) : "P" + value;
+        return value;
+    }
+
+    public static string BuildStudyPhaseCode(string participantId)
+    {
+        string value = string.IsNullOrWhiteSpace(participantId) ? string.Empty : participantId.Trim();
+        return value.StartsWith("P", StringComparison.OrdinalIgnoreCase) ? "Pilot" : "Main";
     }
 
     public static bool IsAutomaticTestParticipant(string participantId)
     {
-        return string.Equals(BuildParticipantCode(participantId), "P000", StringComparison.OrdinalIgnoreCase);
+        string participantCode = BuildParticipantCode(participantId);
+        return string.Equals(participantCode, "000", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(participantCode, "P000", StringComparison.OrdinalIgnoreCase);
     }
 
     public static int FindNextSessionNumber(string baseDirectory, string experimentId, string participantId)
     {
-        string participantDirectory = Path.Combine(
-            string.IsNullOrWhiteSpace(baseDirectory) ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data" : baseDirectory,
-            BuildExperimentCode(experimentId),
-            BuildParticipantCode(participantId));
+        string experimentDirectory = BuildExperimentDirectory(baseDirectory, experimentId, participantId);
+        string participantCode = BuildParticipantCode(participantId);
+        List<string> participantDirectories = new List<string>
+        {
+            Path.Combine(experimentDirectory, participantCode)
+        };
 
-        if (!Directory.Exists(participantDirectory))
-            return 1;
+        // Numeric IDs were previously forced into a P-prefixed directory.
+        // Scan that legacy Main directory too so 01/P01/S1 continues as 01/S2
+        // after participant IDs start being preserved exactly.
+        if (!participantCode.StartsWith("P", StringComparison.OrdinalIgnoreCase))
+            participantDirectories.Add(Path.Combine(experimentDirectory, "P" + participantCode));
 
         int maximumSession = 0;
         try
         {
-            foreach (string directory in Directory.EnumerateDirectories(participantDirectory, "S*", SearchOption.TopDirectoryOnly))
+            foreach (string participantDirectory in participantDirectories)
             {
-                string name = Path.GetFileName(directory);
-                if (name.Length > 1 && int.TryParse(name.Substring(1), NumberStyles.Integer, Inv, out int sessionNo))
-                    maximumSession = Math.Max(maximumSession, sessionNo);
+                if (!Directory.Exists(participantDirectory))
+                    continue;
+
+                foreach (string directory in Directory.EnumerateDirectories(participantDirectory, "S*", SearchOption.TopDirectoryOnly))
+                {
+                    string name = Path.GetFileName(directory);
+                    if (name.Length > 1 && int.TryParse(name.Substring(1), NumberStyles.Integer, Inv, out int sessionNo))
+                        maximumSession = Math.Max(maximumSession, sessionNo);
+                }
             }
         }
         catch (Exception ex)
@@ -275,9 +658,46 @@ public class GomokuExperimentLogger : MonoBehaviour
         return string.IsNullOrWhiteSpace(value) ? "ExpUnassigned" : value;
     }
 
+    /// <summary>
+    /// Returns the folder that owns one experiment and study phase. Accepts
+    /// the common data root as well as legacy/current preselected folders, so
+    /// Inspector overrides cannot duplicate Pilot/Main or Exp1/Exp2 segments.
+    /// </summary>
+    public static string BuildExperimentDirectory(string baseDirectory, string experimentId, string participantId)
+    {
+        string root = string.IsNullOrWhiteSpace(baseDirectory)
+            ? @"C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\data"
+            : baseDirectory.TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
+        string experimentCode = BuildExperimentCode(experimentId);
+        string lastSegment = Path.GetFileName(root);
+
+        if (IsExperimentFolderName(lastSegment))
+        {
+            string parent = Path.GetDirectoryName(root);
+            if (!string.IsNullOrWhiteSpace(parent))
+                root = parent;
+        }
+
+        lastSegment = Path.GetFileName(root);
+        if (string.Equals(lastSegment, "Pilot", StringComparison.OrdinalIgnoreCase) ||
+            string.Equals(lastSegment, "Main", StringComparison.OrdinalIgnoreCase))
+        {
+            string parent = Path.GetDirectoryName(root);
+            if (!string.IsNullOrWhiteSpace(parent))
+                root = parent;
+        }
+
+        return Path.Combine(root, BuildStudyPhaseCode(participantId), experimentCode);
+    }
+
+    public static string BuildExperimentDirectory(string baseDirectory, string experimentId)
+    {
+        return BuildExperimentDirectory(baseDirectory, experimentId, string.Empty);
+    }
+
     public static string BuildSessionDirectory(string baseDirectory, string experimentId, string participantId, int sessionNo)
     {
-        return Path.Combine(baseDirectory, BuildExperimentCode(experimentId), BuildParticipantCode(participantId), BuildSessionCode(sessionNo));
+        return Path.Combine(BuildExperimentDirectory(baseDirectory, experimentId, participantId), BuildParticipantCode(participantId), BuildSessionCode(sessionNo));
     }
 
     public static string BuildSessionDirectory(string baseDirectory, string participantId, int sessionNo)
@@ -288,6 +708,13 @@ public class GomokuExperimentLogger : MonoBehaviour
     public static string BuildSessionApiLogFileName(string experimentId, string participantId, int sessionNo)
     {
         return BuildExperimentCode(experimentId) + "_" + BuildParticipantCode(participantId) + "_" + BuildSessionCode(sessionNo) + "_api_log.jsonl";
+    }
+
+    private static bool IsExperimentFolderName(string value)
+    {
+        return string.Equals(value, "Exp1", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Exp2", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "ExpUnassigned", StringComparison.OrdinalIgnoreCase);
     }
 
     private static string SanitizePathSegment(string value)
@@ -325,6 +752,7 @@ public class GomokuExperimentLogger : MonoBehaviour
         {
             EnsureUtf8Bom(path);
             ReplaceObsoleteHeaderIfNeeded(path, header);
+            UpgradeEventHeaderIfNeeded(path, header);
             UpgradeLegacyHapticHeaderIfNeeded(path, header);
             return;
         }
@@ -384,10 +812,28 @@ public class GomokuExperimentLogger : MonoBehaviour
 
         using (StreamWriter writer = new StreamWriter(path, false, Utf8WithBom))
         {
-            writer.WriteLine(header);
+            writer.WriteLine(header == EventHeader ? LegacyEventHeader : header);
             if (!string.IsNullOrEmpty(rest))
                 writer.Write(rest);
         }
+    }
+
+    private static void UpgradeEventHeaderIfNeeded(string path, string header)
+    {
+        if (header != EventHeader)
+            return;
+
+        int missingColumnCount;
+        using (StreamReader reader = new StreamReader(path, Utf8WithBom))
+        {
+            string existingHeader = reader.ReadLine();
+            if (string.IsNullOrEmpty(existingHeader) ||
+                !EventHeader.StartsWith(existingHeader + ",", StringComparison.Ordinal))
+                return;
+            missingColumnCount = CountColumns(EventHeader) - CountColumns(existingHeader);
+        }
+
+        AppendMissingColumns(path, EventHeader, missingColumnCount, ".eventcolumns.tmp");
     }
 
     private static void UpgradeLegacyHapticHeaderIfNeeded(string path, string header)
@@ -400,19 +846,29 @@ public class GomokuExperimentLogger : MonoBehaviour
         {
             string existingHeader = reader.ReadLine();
             if (existingHeader == LegacyHapticHeader)
-                missingColumnCount = 7;
+                missingColumnCount = CountColumns(HapticHeader) - CountColumns(LegacyHapticHeader);
             else if (existingHeader == TipHapticHeader)
-                missingColumnCount = 4;
+                missingColumnCount = CountColumns(HapticHeader) - CountColumns(TipHapticHeader);
+            else if (existingHeader == PreviousHapticHeader)
+                missingColumnCount = CountColumns(HapticHeader) - CountColumns(PreviousHapticHeader);
+            else if (!string.IsNullOrEmpty(existingHeader) &&
+                     HapticHeader.StartsWith(existingHeader + ",", StringComparison.Ordinal))
+                missingColumnCount = CountColumns(HapticHeader) - CountColumns(existingHeader);
             else
                 return;
         }
 
-        string tempPath = path + ".hapticcolumns.tmp";
+        AppendMissingColumns(path, HapticHeader, missingColumnCount, ".hapticcolumns.tmp");
+    }
+
+    private static void AppendMissingColumns(string path, string upgradedHeader, int missingColumnCount, string suffix)
+    {
+        string tempPath = path + suffix;
         using (StreamReader reader = new StreamReader(path, Utf8WithBom))
         using (StreamWriter writer = new StreamWriter(tempPath, false, Utf8WithBom))
         {
             reader.ReadLine();
-            writer.WriteLine(HapticHeader);
+            writer.WriteLine(upgradedHeader);
 
             string line;
             while ((line = reader.ReadLine()) != null)
@@ -421,6 +877,11 @@ public class GomokuExperimentLogger : MonoBehaviour
 
         File.Copy(tempPath, path, true);
         File.Delete(tempPath);
+    }
+
+    private static int CountColumns(string header)
+    {
+        return string.IsNullOrEmpty(header) ? 0 : header.Split(',').Length;
     }
 
     public static string JsonObject(params string[] fields)
