@@ -8,19 +8,37 @@ using UnityEngine.InputSystem;
 
 /// <summary>
 /// Runtime-only participant/session prompt shared by experiment scenes.
-/// Participant 000 is the test default. P000 sessions are assigned
-/// automatically by the experiment controller (S1, S2, S3, ...).
+/// Participant 000 is the test default. When the session field is left on
+/// "자동", the experiment controller assigns S1, S2, S3, ... automatically.
 /// </summary>
 public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
 {
     private InputField participantInput;
     private InputField sessionInput;
+    private Button startButton;
     private RectTransform startButtonRect;
+    private RectTransform practiceButtonRect;
+    private RectTransform experimentButtonRect;
+    private RectTransform confidenceOnButtonRect;
+    private RectTransform confidenceOffButtonRect;
+    private Image practiceButtonImage;
+    private Image experimentButtonImage;
+    private Image confidenceOnButtonImage;
+    private Image confidenceOffButtonImage;
     private Canvas promptCanvas;
-    private Action<string, int> onConfirmed;
+    private Action<string, int, bool, bool> onConfirmed;
+    private bool runTypeSelected;
+    private bool practiceSelected;
+    private bool confidenceSelected;
+    private bool confidenceValueVisibleSelected;
     private bool submitting;
+    private bool useEnglishUi;
 
-    public static GomokuExperimentSessionPrompt Show(Canvas canvas, string experimentId, Action<string, int> onConfirmed)
+    public static GomokuExperimentSessionPrompt Show(
+        Canvas canvas,
+        string experimentId,
+        Action<string, int, bool, bool> onConfirmed,
+        bool useEnglishUi = false)
     {
         if (canvas == null)
             return null;
@@ -49,8 +67,22 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         GomokuExperimentSessionPrompt prompt = overlay.GetComponent<GomokuExperimentSessionPrompt>();
         prompt.promptCanvas = canvas;
         prompt.onConfirmed = onConfirmed;
+        prompt.useEnglishUi = useEnglishUi;
         prompt.Build(experimentId);
         return prompt;
+    }
+
+    private string Ui(string korean, string english)
+    {
+        return useEnglishUi ? english : korean;
+    }
+
+    private static bool IsAutomaticSessionText(string text)
+    {
+        string value = (text ?? string.Empty).Trim();
+        return string.Equals(value, "자동", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Auto", StringComparison.OrdinalIgnoreCase) ||
+               string.Equals(value, "Automatic", StringComparison.OrdinalIgnoreCase);
     }
 
     private static void EnsureUiInput(Canvas canvas)
@@ -98,24 +130,53 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         panelRect.anchorMax = new Vector2(0.5f, 0.5f);
         panelRect.pivot = new Vector2(0.5f, 0.5f);
         panelRect.anchoredPosition = Vector2.zero;
-        panelRect.sizeDelta = new Vector2(460f, 310f);
+        panelRect.sizeDelta = new Vector2(500f, 510f);
 
         Image panelImage = panel.GetComponent<Image>();
         panelImage.color = new Color(0.96f, 0.96f, 0.98f, 0.98f);
         panelImage.raycastTarget = false;
 
-        CreateText(panelRect, "Title", experimentId + " 로그 정보 입력", new Vector2(0f, -28f), new Vector2(400f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
-        CreateText(panelRect, "ParticipantLabel", "피험자 번호", new Vector2(-110f, -88f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
-        CreateText(panelRect, "SessionLabel", "세션 번호", new Vector2(-110f, -144f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreateText(panelRect, "Title", Ui(experimentId + " 로그 정보 입력", "Enter " + experimentId + " Logging Info"), new Vector2(0f, -28f), new Vector2(440f, 42f), 26, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        CreateText(panelRect, "ParticipantLabel", Ui("피험자 번호", "Participant ID"), new Vector2(-110f, -86f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
+        CreateText(panelRect, "SessionLabel", Ui("세션 번호", "Session No."), new Vector2(-110f, -138f), new Vector2(160f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleRight, Color.black);
 
-        participantInput = CreateInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -88f));
-        sessionInput = CreateInput(panelRect, "SessionInput", "자동", new Vector2(88f, -144f));
+        participantInput = CreateInput(panelRect, "ParticipantInput", "000", new Vector2(88f, -86f));
+        sessionInput = CreateInput(panelRect, "SessionInput", Ui("자동", "Auto"), new Vector2(88f, -138f));
 
-        Button startButton = CreateButton(panelRect, "StartButton", "시작", new Vector2(0f, -218f), new Vector2(160f, 44f));
+        CreateText(panelRect, "RunTypeLabel", Ui("진행 유형을 먼저 선택하세요", "Select a run type first"), new Vector2(0f, -190f), new Vector2(440f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button practiceButton = CreateButton(panelRect, "PracticeButton", Ui("연습판 (3분)", "Practice Board (3 min)"), new Vector2(-100f, -238f), new Vector2(185f, 46f));
+        string experimentDurationLabel = string.Equals(experimentId, "Exp1", StringComparison.OrdinalIgnoreCase)
+            ? Ui("실제 실험 (7분)", "Experiment (7 min)")
+            : Ui("실제 실험 (5분)", "Experiment (5 min)");
+        Button experimentButton = CreateButton(panelRect, "ExperimentButton", experimentDurationLabel, new Vector2(100f, -238f), new Vector2(185f, 46f));
+        practiceButton.onClick.AddListener(() => SelectRunType(true));
+        experimentButton.onClick.AddListener(() => SelectRunType(false));
+        practiceButtonRect = practiceButton.transform as RectTransform;
+        experimentButtonRect = experimentButton.transform as RectTransform;
+        practiceButtonImage = practiceButton.GetComponent<Image>();
+        experimentButtonImage = experimentButton.GetComponent<Image>();
+
+        CreateText(panelRect, "ConfidenceLabel", Ui("신뢰도 표시 여부를 선택하세요", "Select confidence display"), new Vector2(0f, -292f), new Vector2(440f, 32f), 19, FontStyle.Bold, TextAnchor.MiddleCenter, Color.black);
+        Button confidenceOnButton = CreateButton(panelRect, "ConfidenceOnButton", Ui("신뢰도 O", "Confidence O"), new Vector2(-100f, -340f), new Vector2(185f, 46f));
+        Button confidenceOffButton = CreateButton(panelRect, "ConfidenceOffButton", Ui("신뢰도 X", "Confidence X"), new Vector2(100f, -340f), new Vector2(185f, 46f));
+        confidenceOnButton.onClick.AddListener(() => SelectConfidenceVisibility(true));
+        confidenceOffButton.onClick.AddListener(() => SelectConfidenceVisibility(false));
+        confidenceOnButtonRect = confidenceOnButton.transform as RectTransform;
+        confidenceOffButtonRect = confidenceOffButton.transform as RectTransform;
+        confidenceOnButtonImage = confidenceOnButton.GetComponent<Image>();
+        confidenceOffButtonImage = confidenceOffButton.GetComponent<Image>();
+
+        startButton = CreateButton(panelRect, "StartButton", Ui("옵션 선택 후 시작", "Select Options First"), new Vector2(0f, -408f), new Vector2(240f, 46f));
         startButton.onClick.AddListener(Confirm);
         startButtonRect = startButton.transform as RectTransform;
+        startButton.interactable = false;
 
-        CreateText(panelRect, "Hint", "비워두면 000이며, P000은 다음 세션 번호로 자동 저장됩니다.", new Vector2(0f, -270f), new Vector2(430f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        CreateText(panelRect, "Hint", Ui(
+            "피험자 번호는 입력 그대로 저장 · 세션 '자동'은 다음 번호 사용",
+            "Participant ID is saved as entered · session 'Auto' uses the next number"), new Vector2(0f, -468f), new Vector2(460f, 28f), 15, FontStyle.Normal, TextAnchor.MiddleCenter, new Color(0.25f, 0.25f, 0.25f, 1f));
+        UpdateRunTypeButtonVisuals();
+        UpdateConfidenceButtonVisuals();
+        UpdateStartButtonState();
     }
 
     private void Update()
@@ -132,17 +193,17 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         }
 
         Mouse mouse = Mouse.current;
-        if (mouse != null && mouse.leftButton.wasPressedThisFrame && IsInsideStartButton(mouse.position.ReadValue()))
+        if (mouse != null && mouse.leftButton.wasPressedThisFrame)
         {
-            Confirm();
-            return;
+            if (ProcessRunTypeOrStartPress(mouse.position.ReadValue()))
+                return;
         }
 
         Pen pen = Pen.current;
-        if (pen != null && pen.tip.wasPressedThisFrame && IsInsideStartButton(pen.position.ReadValue()))
+        if (pen != null && pen.tip.wasPressedThisFrame)
         {
-            Confirm();
-            return;
+            if (ProcessRunTypeOrStartPress(pen.position.ReadValue()))
+                return;
         }
 
         Touchscreen touchscreen = Touchscreen.current;
@@ -150,9 +211,8 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
         {
             foreach (UnityEngine.InputSystem.Controls.TouchControl touch in touchscreen.touches)
             {
-                if (touch.press.wasPressedThisFrame && IsInsideStartButton(touch.position.ReadValue()))
+                if (touch.press.wasPressedThisFrame && ProcessRunTypeOrStartPress(touch.position.ReadValue()))
                 {
-                    Confirm();
                     return;
                 }
             }
@@ -164,36 +224,119 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             return;
         }
 
-        if (Input.GetMouseButtonDown(0) && IsInsideStartButton(Input.mousePosition))
+        if (Input.GetMouseButtonDown(0) && ProcessRunTypeOrStartPress(Input.mousePosition))
         {
-            Confirm();
             return;
         }
 
         for (int i = 0; i < Input.touchCount; i++)
         {
             Touch touch = Input.GetTouch(i);
-            if (touch.phase == TouchPhase.Began && IsInsideStartButton(touch.position))
+            if (touch.phase == TouchPhase.Began && ProcessRunTypeOrStartPress(touch.position))
             {
-                Confirm();
                 return;
             }
         }
 #endif
     }
 
-    private bool IsInsideStartButton(Vector2 screenPoint)
+    private bool ProcessRunTypeOrStartPress(Vector2 screenPoint)
     {
         Camera eventCamera = null;
         if (promptCanvas != null && promptCanvas.renderMode != RenderMode.ScreenSpaceOverlay)
             eventCamera = promptCanvas.worldCamera;
 
-        return startButtonRect != null && RectTransformUtility.RectangleContainsScreenPoint(startButtonRect, screenPoint, eventCamera);
+        if (practiceButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(practiceButtonRect, screenPoint, eventCamera))
+        {
+            SelectRunType(true);
+            return true;
+        }
+
+        if (experimentButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(experimentButtonRect, screenPoint, eventCamera))
+        {
+            SelectRunType(false);
+            return true;
+        }
+
+        if (confidenceOnButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(confidenceOnButtonRect, screenPoint, eventCamera))
+        {
+            SelectConfidenceVisibility(true);
+            return true;
+        }
+
+        if (confidenceOffButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(confidenceOffButtonRect, screenPoint, eventCamera))
+        {
+            SelectConfidenceVisibility(false);
+            return true;
+        }
+
+        if (startButtonRect != null &&
+            RectTransformUtility.RectangleContainsScreenPoint(startButtonRect, screenPoint, eventCamera))
+        {
+            Confirm();
+            return true;
+        }
+
+        return false;
+    }
+
+    private void SelectRunType(bool practice)
+    {
+        practiceSelected = practice;
+        runTypeSelected = true;
+        UpdateRunTypeButtonVisuals();
+        UpdateStartButtonState();
+    }
+
+    private void SelectConfidenceVisibility(bool visible)
+    {
+        confidenceValueVisibleSelected = visible;
+        confidenceSelected = true;
+        UpdateConfidenceButtonVisuals();
+        UpdateStartButtonState();
+    }
+
+    private void UpdateStartButtonState()
+    {
+        if (startButton != null)
+        {
+            bool ready = runTypeSelected && confidenceSelected;
+            startButton.interactable = ready;
+            Text label = startButton.GetComponentInChildren<Text>(true);
+            if (label != null)
+                label.text = ready ? Ui("시작", "Start") : Ui("옵션 선택 후 시작", "Select Options First");
+        }
+    }
+
+    private void UpdateRunTypeButtonVisuals()
+    {
+        Color inactive = new Color(0.34f, 0.38f, 0.46f, 1f);
+        Color selected = new Color(0.10f, 0.48f, 0.28f, 1f);
+        if (practiceButtonImage != null)
+            practiceButtonImage.color = runTypeSelected && practiceSelected ? selected : inactive;
+        if (experimentButtonImage != null)
+            experimentButtonImage.color = runTypeSelected && !practiceSelected ? selected : inactive;
+    }
+
+    private void UpdateConfidenceButtonVisuals()
+    {
+        Color inactive = new Color(0.34f, 0.38f, 0.46f, 1f);
+        Color selected = new Color(0.10f, 0.48f, 0.28f, 1f);
+        if (confidenceOnButtonImage != null)
+            confidenceOnButtonImage.color = confidenceSelected && confidenceValueVisibleSelected ? selected : inactive;
+        if (confidenceOffButtonImage != null)
+            confidenceOffButtonImage.color = confidenceSelected && !confidenceValueVisibleSelected ? selected : inactive;
     }
 
     private void Confirm()
     {
         if (submitting)
+            return;
+        if (!runTypeSelected || !confidenceSelected)
             return;
 
         submitting = true;
@@ -202,10 +345,15 @@ public sealed class GomokuExperimentSessionPrompt : MonoBehaviour
             participant = "000";
 
         string sessionText = sessionInput != null ? sessionInput.text.Trim() : string.Empty;
-        if (!int.TryParse(string.IsNullOrWhiteSpace(sessionText) ? "1" : sessionText, out int sessionNo))
-            sessionNo = 1;
+        int sessionNo = 0;
+        if (!string.IsNullOrWhiteSpace(sessionText) &&
+            !IsAutomaticSessionText(sessionText) &&
+            int.TryParse(sessionText, out int parsedSessionNo))
+        {
+            sessionNo = Mathf.Max(1, parsedSessionNo);
+        }
 
-        onConfirmed?.Invoke(participant, Mathf.Max(1, sessionNo));
+        onConfirmed?.Invoke(participant, sessionNo, practiceSelected, confidenceValueVisibleSelected);
         Destroy(gameObject);
     }
 

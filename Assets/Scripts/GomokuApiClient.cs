@@ -8,7 +8,7 @@ using UnityEngine.Networking;
 
 public class GomokuApiClient : MonoBehaviour
 {
-    public const int FixedBoardSize = 12;
+    public const int FixedBoardSize = 13;
 
     public enum ApiMode
     {
@@ -30,6 +30,31 @@ public class GomokuApiClient : MonoBehaviour
     [Header("Experiment Logging")]
     public string experimentParticipantId = "";
     public int experimentSessionNo = 1;
+    public string experimentId = "ExpUnassigned";
+    public string experimentBlockId = "unassigned";
+    public string experimentSchemaVersion = "2.0.0";
+    public string confidenceGroup = "unassigned";
+    public string hapticOrder = "unassigned";
+    public string session2ModeOrder = "unassigned";
+    public string experimentRunId = "";
+    public int experimentGameNo = 1;
+    public int experimentMoveNo;
+    public string experimentMoveEventId = "";
+    public string experimentTrialId = "";
+    public float mappedForceMinNewtons;
+    public float mappedForceMaxNewtons;
+    [Tooltip("Periodic Unity/Flask clock synchronization interval. Set to 0 to disable.")]
+    public float clockSyncIntervalSeconds = 30f;
+
+    [Header("Transient API Retry")]
+    [Tooltip("Keeps the current request alive when the local engine replies 429 because another computation still owns the engine.")]
+    public bool retryComputationBusyResponses = true;
+    [Tooltip("Maximum automatic retries for one 429 response. At the default delay this covers about 24 minutes without resetting the game state.")]
+    [Range(0, 720)] public int computationBusyMaxRetries = 720;
+    [Tooltip("Initial wait before retrying a 429 computation-in-progress response. The delay increases gradually up to the maximum below.")]
+    [Range(0.1f, 10f)] public float computationBusyRetrySeconds = 0.5f;
+    [Tooltip("Upper bound for the automatic 429 retry delay.")]
+    [Range(0.1f, 10f)] public float computationBusyMaxRetrySeconds = 2f;
 
     public Action<BoardResponse> OnBoardUpdated;
     public Action<BoardResponse> OnHumanMoveUpdated;
@@ -37,6 +62,8 @@ public class GomokuApiClient : MonoBehaviour
     public Action<SuggestionResponse> OnSuggestionReceived;
     public Action<ApiExchangeRecord> OnRawApiRequest;
     public Action<ApiExchangeRecord> OnRawApiResponse;
+    public Action<ClockSyncRecord> OnClockSync;
+    public Action<SystemQualityRecord> OnSystemQuality;
     public Action<string> OnError;
     public UndoRecord LastUndoRecord { get; private set; }
 
@@ -47,15 +74,20 @@ public class GomokuApiClient : MonoBehaviour
     private bool statelessMoveRequesting;
     private bool statelessAiMoveQueued;
     private bool statelessSuggestionQueued;
+    private int statelessMoveRequestGeneration;
     private int statelessRevision;
     private int apiRequestSequence;
+    private Coroutine clockSyncCoroutine;
     private readonly List<int> statelessMoveHistory = new List<int>();
+    private readonly Dictionary<string, int> endpointFailureCounts = new Dictionary<string, int>();
 
     private void Awake()
     {
         EnforceFixedBoardSize();
         NormalizeServerUrl();
         EnsureStatelessBoard();
+        if (clockSyncIntervalSeconds > 0f)
+            clockSyncCoroutine = StartCoroutine(ClockSyncLoop());
     }
 
     private void OnValidate()
@@ -133,9 +165,18 @@ public class GomokuApiClient : MonoBehaviour
         public int move;
         public int row;
         public int col;
+        public bool has_xai_move;
+        public int xai_row;
+        public int xai_col;
         public float top1_prob;
         public float margin;
         public float entropy_norm;
+        public float confidence_D;
+        public float confidence_S_lambda;
+        public float confidence_raw_C;
+        public float confidence_actual_C;
+        public float confidence_display_C;
+        public float mapped_force_magnitude_n;
         public float win_rate;
         public float candidate_win_rate;
         public float ai_win_rate;
@@ -167,12 +208,43 @@ public class GomokuApiClient : MonoBehaviour
         public string request_id;
         public string participant_id;
         public int session_no;
+        public string run_id;
+        public int game_no;
+        public int move_no;
+        public string move_event_id;
+        public string trial_id;
         public string endpoint;
         public string url;
         public string board_hash;
         public string request_json;
         public string response_raw;
         public long latency_ms;
+        public long http_status;
+        public bool success;
+        public string error;
+        public int retry_count;
+    }
+
+    public class ClockSyncRecord
+    {
+        public string request_id;
+        public long client_send_unix_ms;
+        public long client_receive_unix_ms;
+        public long server_unix_ms;
+        public long round_trip_ms;
+        public long estimated_offset_ms;
+        public bool success;
+        public string error;
+    }
+
+    public class SystemQualityRecord
+    {
+        public string event_type;
+        public string endpoint;
+        public long http_status;
+        public long latency_ms;
+        public int retry_count;
+        public string detail;
     }
 
 #pragma warning disable 0649
@@ -189,14 +261,22 @@ public class GomokuApiClient : MonoBehaviour
     {
         public string request_id;
         public RapfiMove move;
+        public RapfiMove explained_move;
         public float win_rate;
         public float candidate_win_rate;
         public float ai_win_rate;
         public float current_player_win_rate;
         public float confidence;
+        public float confidence_D;
+        public float confidence_S_lambda;
+        public float confidence_raw_C;
+        public float confidence_actual_C;
+        public float confidence_display_C;
+        public float mapped_force_magnitude_n;
         public float uncertainty;
         public float advantage_margin;
         public RapfiTopMove[] top5;
+        public RapfiTopMove[] nbest;
         public bool mock_mode;
         public float thinking_time;
         public string xai_text;
@@ -246,7 +326,7 @@ public class GomokuApiClient : MonoBehaviour
         }));
     }
 
-    public void RequestSuggestion()
+    public void RequestSuggestion(bool controlledScenario = false, string deterministicSeed = null)
     {
         EnforceFixedBoardSize();
 
@@ -258,7 +338,8 @@ public class GomokuApiClient : MonoBehaviour
                 return;
             }
 
-            StartCoroutine(RequestRapfiMove(humanPlayer, false, null));
+            StartCoroutine(RequestRapfiMove(
+                humanPlayer, false, null, controlledScenario, deterministicSeed));
             return;
         }
 
@@ -268,7 +349,14 @@ public class GomokuApiClient : MonoBehaviour
         }));
     }
 
-    public void RequestMoveEvaluation(int row, int col, Action<SuggestionResponse> onSuccess, float suggestionWinRate = -1f, bool requestText = false)
+    public void RequestMoveEvaluation(
+        int row,
+        int col,
+        Action<SuggestionResponse> onSuccess,
+        float suggestionWinRate = -1f,
+        bool requestText = false,
+        int recommendationRow = -1,
+        int recommendationCol = -1)
     {
         EnforceFixedBoardSize();
 
@@ -280,11 +368,57 @@ public class GomokuApiClient : MonoBehaviour
                 return;
             }
 
-            StartCoroutine(EvaluateRapfiMove(row, col, onSuccess, suggestionWinRate, requestText));
+            StartCoroutine(EvaluateRapfiMove(
+                row,
+                col,
+                onSuccess,
+                suggestionWinRate,
+                requestText,
+                recommendationRow,
+                recommendationCol));
             return;
         }
 
         ReportError("[GomokuApiClient] Move evaluation is only implemented for RapfiStateless mode.");
+    }
+
+    public void RequestControlledExplanation(
+        int candidateRow,
+        int candidateCol,
+        int recommendationRow,
+        int recommendationCol,
+        float recommendationWinRate,
+        float candidateWinRate,
+        Action<SuggestionResponse> onSuccess,
+        Action<string> onFailure = null)
+    {
+        EnforceFixedBoardSize();
+
+        if (apiMode != ApiMode.RapfiStateless)
+        {
+            string message = "[GomokuApiClient] Controlled explanations are only implemented for RapfiStateless mode.";
+            ReportError(message);
+            onFailure?.Invoke(message);
+            return;
+        }
+
+        if (!IsHumanTurn())
+        {
+            string message = "[GomokuApiClient] Controlled explanation ignored because the current board state is the AI turn.";
+            ReportError(message);
+            onFailure?.Invoke(message);
+            return;
+        }
+
+        StartCoroutine(RequestRapfiControlledExplanation(
+            candidateRow,
+            candidateCol,
+            recommendationRow,
+            recommendationCol,
+            recommendationWinRate,
+            candidateWinRate,
+            onSuccess,
+            onFailure));
     }
 
     public void HumanMove(int row, int col)
@@ -322,6 +456,20 @@ public class GomokuApiClient : MonoBehaviour
         experimentSessionNo = Mathf.Max(1, sessionNo);
     }
 
+    public void SetExperimentRequestContext(
+        string runId,
+        int gameNo,
+        int moveNo,
+        string moveEventId,
+        string trialId)
+    {
+        experimentRunId = runId ?? string.Empty;
+        experimentGameNo = Mathf.Max(1, gameNo);
+        experimentMoveNo = Mathf.Max(0, moveNo);
+        experimentMoveEventId = moveEventId ?? string.Empty;
+        experimentTrialId = trialId ?? string.Empty;
+    }
+
     public bool IsHumanTurn()
     {
         if (apiMode != ApiMode.RapfiStateless)
@@ -343,6 +491,208 @@ public class GomokuApiClient : MonoBehaviour
             return false;
 
         return statelessBoard[ToIndex(row, col)] != 0;
+    }
+
+    /// <summary>
+    /// Replaces the stateless board with a validated, deterministic Exp2
+    /// position. Incrementing the revision also makes any response from a
+    /// request issued for the previous board stale, so it cannot overwrite the
+    /// controlled position.
+    /// </summary>
+    public bool TryLoadControlledPosition(int[] board, int[] moveHistory, int lastMove, out string error)
+    {
+        error = string.Empty;
+        EnforceFixedBoardSize();
+
+        if (apiMode != ApiMode.RapfiStateless)
+        {
+            error = "Controlled positions require RapfiStateless API mode.";
+            return false;
+        }
+
+        int cellCount = boardSize * boardSize;
+        if (board == null || board.Length != cellCount)
+        {
+            error = $"Controlled position must contain exactly {cellCount} cells.";
+            return false;
+        }
+
+        if (moveHistory == null)
+        {
+            error = "Controlled position requires a complete move history.";
+            return false;
+        }
+
+        bool[] visited = new bool[cellCount];
+        int occupiedCount = 0;
+        int humanCount = 0;
+        int aiCount = 0;
+        for (int i = 0; i < board.Length; i++)
+        {
+            int player = board[i];
+            if (player == 0)
+                continue;
+
+            if (player != humanPlayer && player != aiPlayer)
+            {
+                error = $"Controlled position contains invalid player value {player} at index {i}.";
+                return false;
+            }
+
+            occupiedCount++;
+            if (player == humanPlayer)
+                humanCount++;
+            else
+                aiCount++;
+        }
+
+        if (moveHistory.Length != occupiedCount)
+        {
+            error = $"Move history has {moveHistory.Length} plies but the board contains {occupiedCount} stones.";
+            return false;
+        }
+
+        for (int ply = 0; ply < moveHistory.Length; ply++)
+        {
+            int index = moveHistory[ply];
+            int expectedPlayer = (ply % 2 == 0) ? humanPlayer : aiPlayer;
+            if (index < 0 || index >= cellCount || visited[index])
+            {
+                error = $"Move history contains an invalid or duplicate index at ply {ply + 1}.";
+                return false;
+            }
+
+            if (board[index] != expectedPlayer)
+            {
+                error = $"Move history/player mismatch at ply {ply + 1}.";
+                return false;
+            }
+
+            visited[index] = true;
+        }
+
+        if (humanCount != aiCount)
+        {
+            error = $"Controlled position must be the human turn (human={humanCount}, ai={aiCount}).";
+            return false;
+        }
+
+        int expectedLastMove = moveHistory.Length > 0 ? moveHistory[moveHistory.Length - 1] : -1;
+        if (lastMove != expectedLastMove || (lastMove >= 0 && board[lastMove] != aiPlayer))
+        {
+            error = "The declared last move must be the final AI move in the history.";
+            return false;
+        }
+
+        if (HasNInRowOnBoard(board, humanPlayer) || HasNInRowOnBoard(board, aiPlayer))
+        {
+            error = "Controlled position is already terminal (five in a row).";
+            return false;
+        }
+
+        statelessBoard = new int[cellCount];
+        Array.Copy(board, statelessBoard, cellCount);
+        statelessMoveHistory.Clear();
+        statelessMoveHistory.AddRange(moveHistory);
+        statelessGameOver = false;
+        statelessWinner = 0;
+        statelessEndReason = string.Empty;
+        InvalidateStatelessMoveRequests();
+        statelessRevision++;
+        LastUndoRecord = null;
+
+        OnBoardUpdated?.Invoke(CreateBoardResponse(lastMove));
+        return true;
+    }
+
+    public string GetBoardHashForLogging()
+    {
+        EnsureStatelessBoard();
+        return ComputeBoardHash();
+    }
+
+    public int[] GetBoardCopyForAnalysis()
+    {
+        EnsureStatelessBoard();
+        int[] copy = new int[statelessBoard.Length];
+        Array.Copy(statelessBoard, copy, statelessBoard.Length);
+        return copy;
+    }
+
+    /// <summary>
+    /// Applies one participant move and one preconfigured opponent reply
+    /// without contacting the live AI server. This keeps a controlled Exp2
+    /// sequence on the human turn for its next conflict opportunity.
+    /// </summary>
+    public bool TryApplyControlledTurn(
+        int humanRow,
+        int humanCol,
+        int opponentRow,
+        int opponentCol,
+        out string error,
+        bool allowOpponentWin = false)
+    {
+        error = string.Empty;
+        EnforceFixedBoardSize();
+        if (apiMode != ApiMode.RapfiStateless)
+        {
+            error = "Controlled turns require RapfiStateless API mode.";
+            return false;
+        }
+
+        EnsureStatelessBoard();
+        if (!IsHumanTurn())
+        {
+            error = "Controlled turn cannot start because it is not the human turn.";
+            return false;
+        }
+        if (!IsInBounds(humanRow, humanCol) || !IsInBounds(opponentRow, opponentCol))
+        {
+            error = "Controlled human move or opponent reply is out of bounds.";
+            return false;
+        }
+
+        int humanIndex = ToIndex(humanRow, humanCol);
+        int opponentIndex = ToIndex(opponentRow, opponentCol);
+        if (humanIndex == opponentIndex || statelessBoard[humanIndex] != 0 || statelessBoard[opponentIndex] != 0)
+        {
+            error = "Controlled human move or opponent reply is occupied/duplicated.";
+            return false;
+        }
+
+        int[] candidateBoard = new int[statelessBoard.Length];
+        Array.Copy(statelessBoard, candidateBoard, statelessBoard.Length);
+        candidateBoard[humanIndex] = humanPlayer;
+        if (HasNInRowOnBoard(candidateBoard, humanPlayer))
+        {
+            error = "Controlled human move would end the game before the required conflict sequence is complete.";
+            return false;
+        }
+        candidateBoard[opponentIndex] = aiPlayer;
+        bool opponentWins = HasNInRowOnBoard(candidateBoard, aiPlayer);
+        if (opponentWins && !allowOpponentWin)
+        {
+            error = "Controlled opponent reply would end the game before the required conflict sequence is complete.";
+            return false;
+        }
+
+        statelessBoard[humanIndex] = humanPlayer;
+        statelessMoveHistory.Add(humanIndex);
+        statelessRevision++;
+        InvalidateStatelessMoveRequests();
+        BoardResponse humanResponse = CreateBoardResponse(humanIndex);
+        OnBoardUpdated?.Invoke(humanResponse);
+        OnHumanMoveUpdated?.Invoke(humanResponse);
+
+        statelessBoard[opponentIndex] = aiPlayer;
+        statelessMoveHistory.Add(opponentIndex);
+        statelessRevision++;
+        if (opponentWins)
+            UpdateGameOver(opponentRow, opponentCol, aiPlayer);
+        BoardResponse opponentResponse = CreateBoardResponse(opponentIndex);
+        OnBoardUpdated?.Invoke(opponentResponse);
+        OnAiMoveUpdated?.Invoke(opponentResponse);
+        return true;
     }
 
     public bool TryUndoLastMove()
@@ -376,8 +726,11 @@ public class GomokuApiClient : MonoBehaviour
         statelessGameOver = false;
         statelessWinner = 0;
         statelessEndReason = "";
-        statelessAiMoveQueued = false;
-        statelessSuggestionQueued = false;
+        // Undo changes the board revision while an /api/move request may still
+        // be in flight. Release the old request ownership immediately so a
+        // recommendation for the restored board can start without waiting for
+        // (or becoming permanently blocked by) the stale response.
+        InvalidateStatelessMoveRequests();
         statelessRevision++;
 
         LastUndoRecord = new UndoRecord
@@ -445,7 +798,15 @@ public class GomokuApiClient : MonoBehaviour
     private IEnumerator StartRapfiNewGame()
     {
         ResetStatelessBoard();
+        int resetRevision = statelessRevision;
         yield return SyncRapfiConfig();
+
+        // A controlled Exp2 position may have been injected while the config
+        // request was in flight. Do not let this late NewGame coroutine erase
+        // the newer board state.
+        if (statelessRevision != resetRevision)
+            yield break;
+
         ResetStatelessBoard();
         OnBoardUpdated?.Invoke(CreateBoardResponse(-1));
     }
@@ -516,7 +877,12 @@ public class GomokuApiClient : MonoBehaviour
             AiMove();
     }
 
-    private IEnumerator RequestRapfiMove(int currentPlayer, bool applyToBoard, Action<RapfiMoveResponse> onSuccess)
+    private IEnumerator RequestRapfiMove(
+        int currentPlayer,
+        bool applyToBoard,
+        Action<RapfiMoveResponse> onSuccess,
+        bool controlledScenario = false,
+        string deterministicSeed = null)
     {
         if (statelessMoveRequesting)
         {
@@ -530,9 +896,14 @@ public class GomokuApiClient : MonoBehaviour
 
         EnsureStatelessBoard();
         int requestRevision = statelessRevision;
+        int requestGeneration = ++statelessMoveRequestGeneration;
         statelessMoveRequesting = true;
 
-        string json = BuildRapfiMoveJson(currentPlayer, applyToBoard ? "opponent" : "assistant");
+        string json = BuildRapfiMoveJson(
+            currentPlayer,
+            applyToBoard ? "opponent" : "assistant",
+            controlledScenario,
+            deterministicSeed);
         yield return PostJsonRaw("/api/move", json, (responseText, exchangeRecord) =>
         {
             if (requestRevision != statelessRevision)
@@ -572,6 +943,13 @@ public class GomokuApiClient : MonoBehaviour
 
             onSuccess?.Invoke(response);
         });
+
+        // Board resets/undo can release this request and allow a replacement
+        // request to start before the stale network response returns. Only the
+        // coroutine that still owns the current generation may clear the
+        // in-flight flag or drain the queue.
+        if (requestGeneration != statelessMoveRequestGeneration)
+            yield break;
 
         statelessMoveRequesting = false;
         StartQueuedRapfiRequest();
@@ -619,7 +997,14 @@ public class GomokuApiClient : MonoBehaviour
         OnAiMoveUpdated?.Invoke(aiResponse);
     }
 
-    private IEnumerator EvaluateRapfiMove(int row, int col, Action<SuggestionResponse> onSuccess, float suggestionWinRate, bool requestText)
+    private IEnumerator EvaluateRapfiMove(
+        int row,
+        int col,
+        Action<SuggestionResponse> onSuccess,
+        float suggestionWinRate,
+        bool requestText,
+        int recommendationRow,
+        int recommendationCol)
     {
         EnsureStatelessBoard();
 
@@ -637,7 +1022,14 @@ public class GomokuApiClient : MonoBehaviour
         }
 
         int requestRevision = statelessRevision;
-        string json = BuildRapfiEvaluateMoveJson(humanPlayer, row, col, suggestionWinRate, requestText);
+        string json = BuildRapfiEvaluateMoveJson(
+            humanPlayer,
+            row,
+            col,
+            suggestionWinRate,
+            requestText,
+            recommendationRow,
+            recommendationCol);
         yield return PostJsonRaw("/api/evaluate_move", json, (responseText, exchangeRecord) =>
         {
             if (requestRevision != statelessRevision)
@@ -651,14 +1043,110 @@ public class GomokuApiClient : MonoBehaviour
             }
 
             response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
-            // app.py intentionally returns xai_text: null from /api/evaluate_move.
-            // This endpoint evaluates numeric move data; a null text value is not a server error.
+            // Numeric evaluations return xai_text: null. Shared-XAI comparison
+            // requests set text=true and receive the recommendation explanation.
             HydrateRapfiResponseFromRawJson(response, responseText, warnIfXaiTextIsNull: false);
             onSuccess?.Invoke(CreateSuggestionResponse(response, row, col));
         });
     }
 
-    private IEnumerator PostJsonRaw(string endpoint, string json, Action<string, ApiExchangeRecord> onSuccess)
+    private IEnumerator RequestRapfiControlledExplanation(
+        int candidateRow,
+        int candidateCol,
+        int recommendationRow,
+        int recommendationCol,
+        float recommendationWinRate,
+        float candidateWinRate,
+        Action<SuggestionResponse> onSuccess,
+        Action<string> onFailure)
+    {
+        EnsureStatelessBoard();
+
+        if (!IsInBounds(candidateRow, candidateCol) ||
+            !IsInBounds(recommendationRow, recommendationCol))
+        {
+            string message = "[GomokuApiClient] Controlled explanation coordinates are out of bounds.";
+            ReportError(message);
+            onFailure?.Invoke(message);
+            yield break;
+        }
+
+        if (statelessBoard[ToIndex(candidateRow, candidateCol)] != 0 ||
+            statelessBoard[ToIndex(recommendationRow, recommendationCol)] != 0)
+        {
+            string message = "[GomokuApiClient] Controlled explanation coordinates must be empty.";
+            ReportError(message);
+            onFailure?.Invoke(message);
+            yield break;
+        }
+
+        int requestRevision = statelessRevision;
+        string json = BuildRapfiControlledExplanationJson(
+            humanPlayer,
+            candidateRow,
+            candidateCol,
+            recommendationRow,
+            recommendationCol,
+            recommendationWinRate,
+            candidateWinRate);
+
+        yield return PostJsonRaw("/api/explain_controlled_move", json, (responseText, exchangeRecord) =>
+        {
+            if (requestRevision != statelessRevision)
+                return;
+
+            RapfiMoveResponse response = JsonUtility.FromJson<RapfiMoveResponse>(responseText);
+            if (response == null)
+            {
+                string message = "[GomokuApiClient] Controlled explanation response could not be parsed.\n" + responseText;
+                ReportError(message);
+                onFailure?.Invoke(message);
+                return;
+            }
+
+            response.request_id = exchangeRecord != null ? exchangeRecord.request_id : string.Empty;
+            HydrateRapfiResponseFromRawJson(response, responseText, warnIfXaiTextIsNull: true);
+            if (response.move == null ||
+                response.move.y != recommendationRow ||
+                response.move.x != recommendationCol)
+            {
+                string returnedCell = response.move == null
+                    ? "null"
+                    : $"row={response.move.y}, col={response.move.x}";
+                string message =
+                    "[GomokuApiClient] Controlled explanation move mismatch. " +
+                    $"Requested blue recommendation row={recommendationRow}, col={recommendationCol}, " +
+                    $"but Flask returned {returnedCell}. The text was rejected.";
+                ReportError(message);
+                onFailure?.Invoke(message);
+                return;
+            }
+
+            if (string.IsNullOrWhiteSpace(response.xai_text))
+            {
+                string message = "[GomokuApiClient] Controlled explanation response did not contain xai_text.";
+                ReportError(message);
+                onFailure?.Invoke(message);
+                return;
+            }
+
+            onSuccess?.Invoke(CreateSuggestionResponse(response, recommendationRow, recommendationCol));
+        }, failedRecord =>
+        {
+            string detail = failedRecord != null
+                ? failedRecord.error + (string.IsNullOrWhiteSpace(failedRecord.response_raw)
+                    ? string.Empty
+                    : " | " + failedRecord.response_raw)
+                : "unknown request failure";
+            onFailure?.Invoke(detail);
+        });
+    }
+
+    private IEnumerator PostJsonRaw(
+        string endpoint,
+        string json,
+        Action<string, ApiExchangeRecord> onSuccess,
+        Action<ApiExchangeRecord> onFailure = null)
     {
         NormalizeServerUrl();
         string url = BuildUrl(endpoint);
@@ -669,6 +1157,11 @@ public class GomokuApiClient : MonoBehaviour
             ? string.Empty
             : GomokuExperimentLogger.BuildParticipantCode(experimentParticipantId);
         int sessionNo = Mathf.Max(1, experimentSessionNo);
+        string requestRunId = experimentRunId ?? string.Empty;
+        int requestGameNo = Mathf.Max(1, experimentGameNo);
+        int requestMoveNo = Mathf.Max(0, experimentMoveNo);
+        string requestMoveEventId = experimentMoveEventId ?? string.Empty;
+        string requestTrialId = experimentTrialId ?? string.Empty;
 
         OnRawApiRequest?.Invoke(new ApiExchangeRecord
         {
@@ -676,55 +1169,249 @@ public class GomokuApiClient : MonoBehaviour
             request_id = requestId,
             participant_id = participantCode,
             session_no = sessionNo,
+            run_id = requestRunId,
+            game_no = requestGameNo,
+            move_no = requestMoveNo,
+            move_event_id = requestMoveEventId,
+            trial_id = requestTrialId,
             endpoint = endpoint,
             url = url,
             board_hash = boardHash,
             request_json = json ?? string.Empty
         });
 
-        using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
+        // A 429 from the local Flask service means that its single engine is
+        // working on another request; the request was not accepted. Retain
+        // this exact board/request identity and retry it instead of making
+        // the experiment controller abandon or reset the current game.
+        int busyRetryCount = 0;
+        while (true)
         {
-            byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
-            request.uploadHandler = new UploadHandlerRaw(bodyRaw);
-            request.downloadHandler = new DownloadHandlerBuffer();
-            request.SetRequestHeader("Content-Type", "application/json");
+            using (UnityWebRequest request = new UnityWebRequest(url, "POST"))
+            {
+                byte[] bodyRaw = Encoding.UTF8.GetBytes(json);
+                request.uploadHandler = new UploadHandlerRaw(bodyRaw);
+                request.downloadHandler = new DownloadHandlerBuffer();
+                request.SetRequestHeader("Content-Type", "application/json");
+                request.SetRequestHeader("X-Request-Id", requestId);
+                request.SetRequestHeader("X-Board-Hash", boardHash);
+                request.SetRequestHeader("X-Retry-Count", busyRetryCount.ToString(CultureInfo.InvariantCulture));
+                ApplyExperimentHeaders(request);
+                request.SetRequestHeader("X-Run-Id", string.IsNullOrWhiteSpace(requestRunId) ? "unavailable" : requestRunId);
+                request.SetRequestHeader("X-Game-No", requestGameNo.ToString(CultureInfo.InvariantCulture));
+                request.SetRequestHeader("X-Move-No", requestMoveNo.ToString(CultureInfo.InvariantCulture));
+                request.SetRequestHeader("X-Move-Event-Id", string.IsNullOrWhiteSpace(requestMoveEventId) ? "unavailable" : requestMoveEventId);
+                request.SetRequestHeader("X-Trial-Id", string.IsNullOrWhiteSpace(requestTrialId) ? "unavailable" : requestTrialId);
+                if (!string.IsNullOrWhiteSpace(participantCode))
+                {
+                    request.SetRequestHeader("X-Participant-Id", participantCode);
+                    request.SetRequestHeader("X-Session-No", sessionNo.ToString(CultureInfo.InvariantCulture));
+                    request.SetRequestHeader("X-Session-Id", participantCode + "_S" + sessionNo.ToString(CultureInfo.InvariantCulture));
+                }
+
+                System.Diagnostics.Stopwatch latency = System.Diagnostics.Stopwatch.StartNew();
+                yield return request.SendWebRequest();
+                latency.Stop();
+
+                if (request.result != UnityWebRequest.Result.Success)
+                {
+                    string body = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
+                    bool canRetryBusy = retryComputationBusyResponses &&
+                                        request.responseCode == 429 &&
+                                        busyRetryCount < Mathf.Max(0, computationBusyMaxRetries);
+                    if (canRetryBusy)
+                    {
+                        busyRetryCount++;
+                        float retryDelay = GetComputationBusyRetryDelay(busyRetryCount);
+                        OnSystemQuality?.Invoke(new SystemQualityRecord
+                        {
+                            event_type = "api_computation_busy_retry",
+                            endpoint = endpoint,
+                            http_status = request.responseCode,
+                            latency_ms = latency.ElapsedMilliseconds,
+                            retry_count = busyRetryCount,
+                            detail = "retry_in_seconds=" + retryDelay.ToString("0.###", CultureInfo.InvariantCulture)
+                        });
+                        yield return new WaitForSecondsRealtime(retryDelay);
+                        continue;
+                    }
+
+                    endpointFailureCounts.TryGetValue(endpoint, out int priorFailures);
+                    int retryCount = priorFailures + busyRetryCount + 1;
+                    endpointFailureCounts[endpoint] = retryCount;
+                    ApiExchangeRecord failedRecord = new ApiExchangeRecord
+                    {
+                        request_seq = requestSeq,
+                        request_id = requestId,
+                        participant_id = participantCode,
+                        session_no = sessionNo,
+                        run_id = requestRunId,
+                        game_no = requestGameNo,
+                        move_no = requestMoveNo,
+                        move_event_id = requestMoveEventId,
+                        trial_id = requestTrialId,
+                        endpoint = endpoint,
+                        url = url,
+                        board_hash = boardHash,
+                        request_json = json ?? string.Empty,
+                        response_raw = body,
+                        latency_ms = latency.ElapsedMilliseconds,
+                        http_status = request.responseCode,
+                        success = false,
+                        error = request.error,
+                        retry_count = retryCount
+                    };
+                    OnRawApiResponse?.Invoke(failedRecord);
+                    onFailure?.Invoke(failedRecord);
+                    OnSystemQuality?.Invoke(new SystemQualityRecord
+                    {
+                        event_type = "network_request_failed",
+                        endpoint = endpoint,
+                        http_status = request.responseCode,
+                        latency_ms = latency.ElapsedMilliseconds,
+                        retry_count = retryCount,
+                        detail = request.error + (string.IsNullOrEmpty(body) ? string.Empty : " | " + body)
+                    });
+                    ReportError($"API error at {url} ({request.responseCode}): {request.error}\n{body}");
+                    yield break;
+                }
+
+                string responseText = request.downloadHandler.text;
+                endpointFailureCounts.TryGetValue(endpoint, out int priorFailureCount);
+                int recoveredRetryCount = priorFailureCount + busyRetryCount;
+                if (recoveredRetryCount > 0)
+                {
+                    OnSystemQuality?.Invoke(new SystemQualityRecord
+                    {
+                        event_type = "network_retry_succeeded",
+                        endpoint = endpoint,
+                        http_status = request.responseCode,
+                        latency_ms = latency.ElapsedMilliseconds,
+                        retry_count = recoveredRetryCount,
+                        detail = "request_succeeded_after_failures"
+                    });
+                    endpointFailureCounts.Remove(endpoint);
+                }
+                ApiExchangeRecord responseRecord = new ApiExchangeRecord
+                {
+                    request_seq = requestSeq,
+                    request_id = requestId,
+                    participant_id = participantCode,
+                    session_no = sessionNo,
+                    run_id = requestRunId,
+                    game_no = requestGameNo,
+                    move_no = requestMoveNo,
+                    move_event_id = requestMoveEventId,
+                    trial_id = requestTrialId,
+                    endpoint = endpoint,
+                    url = url,
+                    board_hash = boardHash,
+                    request_json = json ?? string.Empty,
+                    response_raw = responseText,
+                    latency_ms = latency.ElapsedMilliseconds,
+                    http_status = request.responseCode,
+                    success = true,
+                    retry_count = recoveredRetryCount
+                };
+                OnRawApiResponse?.Invoke(responseRecord);
+
+                onSuccess?.Invoke(responseText, responseRecord);
+                yield break;
+            }
+        }
+    }
+
+    private float GetComputationBusyRetryDelay(int retryCount)
+    {
+        float initialDelay = Mathf.Max(0.1f, computationBusyRetrySeconds);
+        float maxDelay = Mathf.Max(initialDelay, computationBusyMaxRetrySeconds);
+        return Mathf.Min(maxDelay, initialDelay * Mathf.Pow(1.2f, Mathf.Max(0, retryCount - 1)));
+    }
+
+    private void ApplyExperimentHeaders(UnityWebRequest request)
+    {
+        request.SetRequestHeader("X-Experiment-Id", string.IsNullOrWhiteSpace(experimentId) ? "ExpUnassigned" : experimentId);
+        request.SetRequestHeader("X-Block-Id", string.IsNullOrWhiteSpace(experimentBlockId) ? "unassigned" : experimentBlockId);
+        request.SetRequestHeader("X-Log-Schema-Version", string.IsNullOrWhiteSpace(experimentSchemaVersion) ? "unknown" : experimentSchemaVersion);
+        request.SetRequestHeader("X-Confidence-Group", string.IsNullOrWhiteSpace(confidenceGroup) ? "unassigned" : confidenceGroup);
+        request.SetRequestHeader("X-Haptic-Order", string.IsNullOrWhiteSpace(hapticOrder) ? "unassigned" : hapticOrder);
+        request.SetRequestHeader("X-Session2-Mode-Order", string.IsNullOrWhiteSpace(session2ModeOrder) ? "unassigned" : session2ModeOrder);
+        request.SetRequestHeader("X-Run-Id", string.IsNullOrWhiteSpace(experimentRunId) ? "unavailable" : experimentRunId);
+        request.SetRequestHeader("X-Game-No", Mathf.Max(1, experimentGameNo).ToString(CultureInfo.InvariantCulture));
+        request.SetRequestHeader("X-Move-No", Mathf.Max(0, experimentMoveNo).ToString(CultureInfo.InvariantCulture));
+        request.SetRequestHeader("X-Move-Event-Id", string.IsNullOrWhiteSpace(experimentMoveEventId) ? "unavailable" : experimentMoveEventId);
+        request.SetRequestHeader("X-Trial-Id", string.IsNullOrWhiteSpace(experimentTrialId) ? "unavailable" : experimentTrialId);
+        request.SetRequestHeader("X-Force-Min-N", mappedForceMinNewtons.ToString("0.######", CultureInfo.InvariantCulture));
+        request.SetRequestHeader("X-Force-Max-N", mappedForceMaxNewtons.ToString("0.######", CultureInfo.InvariantCulture));
+    }
+
+    private IEnumerator ClockSyncLoop()
+    {
+        while (enabled)
+        {
+            yield return RequestClockSync();
+            yield return new WaitForSecondsRealtime(Mathf.Max(5f, clockSyncIntervalSeconds));
+        }
+    }
+
+    private IEnumerator RequestClockSync()
+    {
+        NormalizeServerUrl();
+        string requestId = Guid.NewGuid().ToString("D");
+        long sentMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+        using (UnityWebRequest request = UnityWebRequest.Get(BuildUrl("/api/time")))
+        {
+            request.timeout = 3;
             request.SetRequestHeader("X-Request-Id", requestId);
+            ApplyExperimentHeaders(request);
+            string participantCode = string.IsNullOrWhiteSpace(experimentParticipantId)
+                ? string.Empty
+                : GomokuExperimentLogger.BuildParticipantCode(experimentParticipantId);
+            int sessionNo = Mathf.Max(1, experimentSessionNo);
             if (!string.IsNullOrWhiteSpace(participantCode))
             {
                 request.SetRequestHeader("X-Participant-Id", participantCode);
                 request.SetRequestHeader("X-Session-No", sessionNo.ToString(CultureInfo.InvariantCulture));
                 request.SetRequestHeader("X-Session-Id", participantCode + "_S" + sessionNo.ToString(CultureInfo.InvariantCulture));
             }
-
-            System.Diagnostics.Stopwatch latency = System.Diagnostics.Stopwatch.StartNew();
             yield return request.SendWebRequest();
-            latency.Stop();
-
+            long receivedMs = DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
             if (request.result != UnityWebRequest.Result.Success)
             {
-                string body = request.downloadHandler != null ? request.downloadHandler.text : string.Empty;
-                ReportError($"API error at {url} ({request.responseCode}): {request.error}\n{body}");
+                OnClockSync?.Invoke(new ClockSyncRecord
+                {
+                    request_id = requestId,
+                    client_send_unix_ms = sentMs,
+                    client_receive_unix_ms = receivedMs,
+                    round_trip_ms = receivedMs - sentMs,
+                    success = false,
+                    error = request.error
+                });
                 yield break;
             }
 
-            string responseText = request.downloadHandler.text;
-            ApiExchangeRecord responseRecord = new ApiExchangeRecord
+            ClockSyncResponse response = JsonUtility.FromJson<ClockSyncResponse>(request.downloadHandler.text);
+            long serverMs = response != null ? response.server_unix_ms : 0L;
+            long midpointMs = sentMs + ((receivedMs - sentMs) / 2L);
+            OnClockSync?.Invoke(new ClockSyncRecord
             {
-                request_seq = requestSeq,
                 request_id = requestId,
-                participant_id = participantCode,
-                session_no = sessionNo,
-                endpoint = endpoint,
-                url = url,
-                board_hash = boardHash,
-                request_json = json ?? string.Empty,
-                response_raw = responseText,
-                latency_ms = latency.ElapsedMilliseconds
-            };
-            OnRawApiResponse?.Invoke(responseRecord);
-
-            onSuccess?.Invoke(responseText, responseRecord);
+                client_send_unix_ms = sentMs,
+                client_receive_unix_ms = receivedMs,
+                server_unix_ms = serverMs,
+                round_trip_ms = receivedMs - sentMs,
+                estimated_offset_ms = serverMs - midpointMs,
+                success = serverMs > 0L,
+                error = serverMs > 0L ? string.Empty : "invalid_server_time"
+            });
         }
+    }
+
+    [Serializable]
+    private class ClockSyncResponse
+    {
+        public long server_unix_ms;
+        public string server_timestamp_local;
     }
 
     private IEnumerator PostJson<T>(string endpoint, string json, Action<T> onSuccess)
@@ -746,11 +1433,17 @@ public class GomokuApiClient : MonoBehaviour
         statelessGameOver = false;
         statelessWinner = 0;
         statelessEndReason = "";
+        InvalidateStatelessMoveRequests();
+        statelessMoveHistory.Clear();
+        statelessRevision++;
+    }
+
+    private void InvalidateStatelessMoveRequests()
+    {
+        statelessMoveRequestGeneration++;
         statelessMoveRequesting = false;
         statelessAiMoveQueued = false;
         statelessSuggestionQueued = false;
-        statelessMoveHistory.Clear();
-        statelessRevision++;
     }
 
     private string ComputeBoardHash()
@@ -771,6 +1464,22 @@ public class GomokuApiClient : MonoBehaviour
             hash *= 1099511628211UL;
             return hash.ToString("x16", CultureInfo.InvariantCulture);
         }
+    }
+
+    public string GetBoardSnapshotString()
+    {
+        EnsureStatelessBoard();
+        StringBuilder sb = new StringBuilder(statelessBoard.Length + boardSize);
+        for (int row = 0; row < boardSize; row++)
+        {
+            if (row > 0)
+                sb.Append('/');
+
+            for (int col = 0; col < boardSize; col++)
+                sb.Append(statelessBoard[ToIndex(row, col)]);
+        }
+
+        return sb.ToString();
     }
 
     private void EnsureStatelessBoard()
@@ -798,9 +1507,9 @@ public class GomokuApiClient : MonoBehaviour
             cols = boardSize,
             rows = boardSize,
             n_in_row = nInRow,
-            ai_label = "Rapfi",
+            ai_label = "KATAGOMO",
             has_xai = true,
-            model_type = "rapfi_stateless",
+            model_type = "katagomo_mcts",
             az_size = boardSize
         };
     }
@@ -822,9 +1531,18 @@ public class GomokuApiClient : MonoBehaviour
             move = ToIndex(row, col),
             row = row,
             col = col,
+            has_xai_move = response.explained_move != null,
+            xai_row = response.explained_move != null ? response.explained_move.y : -1,
+            xai_col = response.explained_move != null ? response.explained_move.x : -1,
             top1_prob = response.confidence,
             margin = response.advantage_margin,
             entropy_norm = response.uncertainty,
+            confidence_D = response.confidence_D,
+            confidence_S_lambda = response.confidence_S_lambda,
+            confidence_raw_C = response.confidence_raw_C,
+            confidence_actual_C = response.confidence_actual_C,
+            confidence_display_C = response.confidence_display_C,
+            mapped_force_magnitude_n = response.mapped_force_magnitude_n,
             win_rate = response.win_rate,
             candidate_win_rate = response.candidate_win_rate,
             ai_win_rate = response.ai_win_rate,
@@ -832,10 +1550,10 @@ public class GomokuApiClient : MonoBehaviour
             has_candidate_win_rate = response.has_candidate_win_rate,
             has_ai_win_rate = response.has_ai_win_rate,
             has_current_player_win_rate = response.has_current_player_win_rate,
-            strength = response.mock_mode ? "mock" : "rapfi",
+            strength = response.mock_mode ? "mock" : "katagomo",
             delegate_ = false,
             has_xai = true,
-            forced_type = "rapfi",
+            forced_type = "katagomo",
             xai_text = response.xai_text ?? string.Empty,
             top5 = ConvertTopMoves(response.top5)
         };
@@ -852,7 +1570,53 @@ public class GomokuApiClient : MonoBehaviour
         if (TryExtractRapfiMove(responseText, out int moveX, out int moveY))
             response.move = new RapfiMove { x = moveX, y = moveY };
 
-        if (TryExtractJsonFloatField(responseText, "candidate_win_rate", out float candidateWinRate))
+        if (TryExtractJsonObjectField(
+                responseText, "explained_move", out string explainedMoveJson) &&
+            TryExtractJsonIntField(explainedMoveJson, "x", out int explainedX) &&
+            TryExtractJsonIntField(explainedMoveJson, "y", out int explainedY))
+        {
+            response.explained_move = new RapfiMove
+            {
+                x = explainedX,
+                y = explainedY
+            };
+        }
+
+        if (TryExtractJsonFloatField(responseText, "confidence", out float confidence))
+        {
+            response.confidence = confidence;
+        }
+        else if (TryExtractJsonFloatField(responseText, "search_confidence", out float searchConfidence))
+        {
+            // KataGomo defines confidence as the selected move's share of
+            // root visits. Older Flask responses expose only this field name.
+            response.confidence = searchConfidence;
+        }
+
+        if (TryExtractJsonFloatField(responseText, "win_rate", out float winRate))
+        {
+            response.win_rate = winRate;
+        }
+        else if (TryExtractJsonFloatField(responseText, "comparison_recommended_winrate", out float recommendedWinRate))
+        {
+            response.win_rate = recommendedWinRate;
+            response.current_player_win_rate = recommendedWinRate;
+            response.has_current_player_win_rate = true;
+        }
+        else if (TryExtractJsonFloatField(responseText, "mover_winrate", out float moverWinRate))
+        {
+            response.win_rate = moverWinRate;
+            response.current_player_win_rate = moverWinRate;
+            response.has_current_player_win_rate = true;
+        }
+        else if (TryExtractJsonFloatField(responseText, "black_winrate", out float blackWinRate))
+        {
+            response.win_rate = blackWinRate;
+        }
+
+        if (TryExtractJsonFloatField(responseText, "candidate_win_rate", out float candidateWinRate) ||
+            TryExtractJsonFloatField(responseText, "candidate_winrate", out candidateWinRate) ||
+            TryExtractJsonFloatField(responseText, "comparison_played_winrate", out candidateWinRate))
         {
             response.candidate_win_rate = candidateWinRate;
             response.has_candidate_win_rate = true;
@@ -864,7 +1628,9 @@ public class GomokuApiClient : MonoBehaviour
             response.has_ai_win_rate = true;
         }
 
-        if (TryExtractJsonFloatField(responseText, "current_player_win_rate", out float currentPlayerWinRate))
+        if (TryExtractJsonFloatField(responseText, "current_player_win_rate", out float currentPlayerWinRate) ||
+            TryExtractJsonFloatField(responseText, "comparison_recommended_winrate", out currentPlayerWinRate) ||
+            TryExtractJsonFloatField(responseText, "mover_winrate", out currentPlayerWinRate))
         {
             response.current_player_win_rate = currentPlayerWinRate;
             response.has_current_player_win_rate = true;
@@ -1161,7 +1927,11 @@ public class GomokuApiClient : MonoBehaviour
         return converted;
     }
 
-    private string BuildRapfiMoveJson(int currentPlayer, string aiRole)
+    private string BuildRapfiMoveJson(
+        int currentPlayer,
+        string aiRole,
+        bool controlledScenario = false,
+        string deterministicSeed = null)
     {
         StringBuilder sb = new StringBuilder();
         sb.Append("{\"board\":");
@@ -1174,11 +1944,36 @@ public class GomokuApiClient : MonoBehaviour
         sb.Append(aiRole);
         sb.Append('"');
         sb.Append(",\"text\":true");
+        if (controlledScenario)
+        {
+            sb.Append(",\"controlled_scenario\":true");
+            sb.Append(",\"deterministic_seed\":\"");
+            sb.Append(EscapeJsonString(string.IsNullOrWhiteSpace(deterministicSeed)
+                ? "controlled"
+                : deterministicSeed));
+            sb.Append('"');
+        }
         sb.Append('}');
         return sb.ToString();
     }
 
-    private string BuildRapfiEvaluateMoveJson(int currentPlayer, int candidateRow, int candidateCol, float suggestionWinRate, bool requestText)
+    private static string EscapeJsonString(string value)
+    {
+        return (value ?? string.Empty)
+            .Replace("\\", "\\\\")
+            .Replace("\"", "\\\"")
+            .Replace("\r", "\\r")
+            .Replace("\n", "\\n");
+    }
+
+    private string BuildRapfiEvaluateMoveJson(
+        int currentPlayer,
+        int candidateRow,
+        int candidateCol,
+        float suggestionWinRate,
+        bool requestText,
+        int recommendationRow,
+        int recommendationCol)
     {
         StringBuilder sb = new StringBuilder();
         sb.Append("{\"board\":");
@@ -1192,6 +1987,7 @@ public class GomokuApiClient : MonoBehaviour
         sb.Append(",\"y\":");
         sb.Append(candidateRow);
         sb.Append('}');
+        sb.Append(",\"evaluation_role\":\"user_intent\"");
 
         if (suggestionWinRate >= 0f)
         {
@@ -1199,9 +1995,52 @@ public class GomokuApiClient : MonoBehaviour
             sb.Append(Mathf.Clamp01(suggestionWinRate).ToString("0.######", CultureInfo.InvariantCulture));
         }
 
+        if (IsInBounds(recommendationRow, recommendationCol))
+        {
+            sb.Append(",\"recommended_move\":{\"x\":");
+            sb.Append(recommendationCol);
+            sb.Append(",\"y\":");
+            sb.Append(recommendationRow);
+            sb.Append('}');
+        }
+
         sb.Append(",\"text\":");
         sb.Append(requestText ? "true" : "false");
         sb.Append('}');
+        return sb.ToString();
+    }
+
+    private string BuildRapfiControlledExplanationJson(
+        int currentPlayer,
+        int candidateRow,
+        int candidateCol,
+        int recommendationRow,
+        int recommendationCol,
+        float recommendationWinRate,
+        float candidateWinRate)
+    {
+        StringBuilder sb = new StringBuilder();
+        sb.Append("{\"board\":");
+        AppendRapfiBoardJson(sb);
+        sb.Append(",\"current_player\":");
+        sb.Append(currentPlayer);
+        sb.Append(",\"size\":");
+        sb.Append(boardSize);
+        sb.Append(",\"candidate\":{\"x\":");
+        sb.Append(candidateCol);
+        sb.Append(",\"y\":");
+        sb.Append(candidateRow);
+        sb.Append('}');
+        sb.Append(",\"recommended_move\":{\"x\":");
+        sb.Append(recommendationCol);
+        sb.Append(",\"y\":");
+        sb.Append(recommendationRow);
+        sb.Append('}');
+        sb.Append(",\"recommendation_win_rate_pct\":");
+        sb.Append((Mathf.Clamp01(recommendationWinRate) * 100f).ToString("0.###", CultureInfo.InvariantCulture));
+        sb.Append(",\"candidate_win_rate_pct\":");
+        sb.Append((Mathf.Clamp01(candidateWinRate) * 100f).ToString("0.###", CultureInfo.InvariantCulture));
+        sb.Append(",\"controlled_scenario\":true}");
         return sb.ToString();
     }
 
@@ -1260,6 +2099,44 @@ public class GomokuApiClient : MonoBehaviour
                CountLine(row, col, 0, 1, player) >= nInRow ||
                CountLine(row, col, 1, 1, player) >= nInRow ||
                CountLine(row, col, 1, -1, player) >= nInRow;
+    }
+
+    private bool HasNInRowOnBoard(int[] board, int player)
+    {
+        int[,] directions = { { 1, 0 }, { 0, 1 }, { 1, 1 }, { 1, -1 } };
+        for (int row = 0; row < boardSize; row++)
+        {
+            for (int col = 0; col < boardSize; col++)
+            {
+                if (board[ToIndex(row, col)] != player)
+                    continue;
+
+                for (int direction = 0; direction < directions.GetLength(0); direction++)
+                {
+                    int endRow = row + directions[direction, 0] * (nInRow - 1);
+                    int endCol = col + directions[direction, 1] * (nInRow - 1);
+                    if (!IsInBounds(endRow, endCol))
+                        continue;
+
+                    bool complete = true;
+                    for (int step = 1; step < nInRow; step++)
+                    {
+                        int checkRow = row + directions[direction, 0] * step;
+                        int checkCol = col + directions[direction, 1] * step;
+                        if (board[ToIndex(checkRow, checkCol)] != player)
+                        {
+                            complete = false;
+                            break;
+                        }
+                    }
+
+                    if (complete)
+                        return true;
+                }
+            }
+        }
+
+        return false;
     }
 
     private int CountLine(int row, int col, int dRow, int dCol, int player)

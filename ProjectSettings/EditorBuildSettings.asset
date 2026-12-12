@@ -11,5 +11,11 @@ EditorBuildSettings:
   - enabled: 1
     path: Assets/3DSystems/HapticsDirect/FeaturesScenes/Exp2.unity
     guid: b17f8ad44a9e41d6b3c7e2f8091c5a60
+  - enabled: 1
+    path: Assets/3DSystems/HapticsDirect/FeaturesScenes/Exp1_en.unity
+    guid: 5913a12ef16249a9b1aaf233cea6cb5b
+  - enabled: 1
+    path: Assets/3DSystems/HapticsDirect/FeaturesScenes/Exp2_en.unity
+    guid: e440cac5f86b4b7fb343799ca1a79b07
   m_configObjects:
     com.unity.input.settings.actions: {fileID: -944628639613478452, guid: 289c1b55c9541489481df5cc06664110, type: 3}

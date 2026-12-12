@@ -32,3 +32,11 @@ sysinfo.txt
 .DS_Store
 Thumbs.db
 Desktop.ini
+
+# Python generated caches
+__pycache__/
+*.py[cod]
+
+# Unity recovery scenes and local verification output
+Assets/_Recovery/
+TouchLoggingVerification/

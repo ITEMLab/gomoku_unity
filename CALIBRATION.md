@@ -23,17 +23,24 @@
 
 ## 전체 calibration 프로필
 
-- 보드 네 모서리 calibration을 완료할 때마다 펜촉 오프셋과 네 모서리 좌표가 `Data/CalibrationProfiles/Exp1/`에 자동 이력 저장된다.
-- 현재 상태가 잘 맞을 때 `F5`를 누르면 전체 상태를 `last_good.json`으로 별도 보관한다.
-- 이후 calibration이 어긋나면 `F6`을 눌러 `last_good.json`의 펜촉 오프셋과 보드 네 모서리를 함께 복원한다.
-- PlayerPrefs가 삭제된 경우에도 `last_good.json`이 있으면 시작 시 자동 복원을 시도한다.
+- Exp1과 Exp2는 동일한 `shared_calibration_best.json`을 시작 시 자동으로 불러온다.
+- 현재 공용 best는 Exp2의 `calibration_20260727_141021_366.json` 프로필이다. 펜촉 오프셋, 네 모서리, 중앙 검증 및 3×3 piecewise 보정 격자가 함께 저장되어 있다.
+- 현재 상태가 잘 맞을 때 어느 Scene에서든 `F5`를 누르면 그 상태를 새로운 공용 best로 저장한다. 기존 best는 `.previous` 파일로 한 단계 백업된다.
+- 이후 calibration이 어긋나면 어느 Scene에서든 `F6`을 눌러 공용 best를 즉시 복원한다.
+- 실행 시에는 `Application.persistentDataPath/CalibrationProfiles/shared_calibration_best.json`을 우선 사용하고, 파일이 없으면 프로젝트의 `Assets/StreamingAssets/shared_calibration_best.json`을 사용한다.
+- PlayerPrefs가 삭제되어도 공용 best 파일에서 자동 복원된다.
 
-## 잔차 확인
+## 사후 화면 XY 보정
 
-1. 성공한 캘리브레이션이 적용된 상태에서 펜촉을 다시 divot에 고정한다.
-2. `F10`을 눌러 잔차 체크를 시작하고 pitch/yaw 방향으로 회전한다.
-3. 화면의 `σ3D`가 `2 mm 이하`인지 확인한다.
-4. `F10`을 다시 눌러 종료한다.
+Exp1과 Exp2에서 동일하게 사용할 수 있다.
+
+1. 보정된 펜촉을 화면의 기준 위치에 놓고 `F10`을 누른다.
+2. 방향키로 화면상 펜 위치를 실제 펜촉 위치에 맞춘다.
+   - 기본 이동: `1.0 mm`
+   - `Shift` + 방향키: `0.1 mm`
+   - `Ctrl` + 방향키: `5.0 mm`
+3. `Enter` 또는 `F10`을 눌러 저장한다. 이 결과는 공용 best에 반영되어 Exp1과 Exp2가 함께 사용한다.
+4. 저장하지 않고 원래 값으로 돌아가려면 `Esc`를 누른다.
 
 ## 기록
 

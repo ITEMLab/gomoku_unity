@@ -634,6 +634,14 @@ public class HapticPlugin : MonoBehaviour
     Vector3 staticFrictionForceD;
     Vector3 constantForceD;
     Vector3 springForceD;
+    Vector3 globalSpringForceD;
+
+    /// <summary>
+    /// Spring component currently rendered by the native global spring, in
+    /// Unity coordinates and Newtons. Unlike SpringGMag this includes the
+    /// anchor displacement and is therefore safe to write to force CSVs.
+    /// </summary>
+    public Vector3 GlobalSpringForceNewtons => globalSpringForceD;
 
     int counter = 0;
     
@@ -1619,6 +1627,21 @@ public class HapticPlugin : MonoBehaviour
         return devicePoseValid;
     }
 
+    /// <summary>
+    /// Refreshes the native device transform immediately on the calling frame.
+    /// Use this for screen-contact timestamping because the regular pose cache
+    /// is updated from FixedUpdate and may otherwise be up to one physics tick
+    /// older than an Update-driven touchscreen event.
+    /// </summary>
+    public bool TryRefreshDevicePoseMm(out Matrix4x4 poseMm)
+    {
+        if (DeviceHHD >= 0)
+            GetDeviceTransformationRaw();
+
+        poseMm = DevicePoseMm;
+        return devicePoseValid;
+    }
+
     public Vector3 GetTipPositionWorld()
     {
         if (!devicePoseValid)
@@ -1633,6 +1656,16 @@ public class HapticPlugin : MonoBehaviour
             return VisualizationMesh != null ? VisualizationMesh.transform.position : transform.position;
 
         return transform.TransformPoint(GimbalPositionDeviceMm * ScaleFactor);
+    }
+
+    public Vector3 DevicePointMmToWorld(Vector3 pointDeviceMm)
+    {
+        return transform.TransformPoint(pointDeviceMm * ScaleFactor);
+    }
+
+    public Vector3 EvaluateTipPositionDeviceMm(Vector3 tipOffsetDeviceMm)
+    {
+        return GimbalPositionDeviceMm + GimbalRotationDevice * tipOffsetDeviceMm;
     }
 
     private Vector3 CompensateSpringAnchorForTip(Vector3 anchorDeviceMm)
@@ -1697,6 +1730,9 @@ public class HapticPlugin : MonoBehaviour
         staticFrictionForceD = DoubleArrayToVector3(temp_double_array4);
         constantForceD = DoubleArrayToVector3(temp_double_array5);
         springForceD = DoubleArrayToVector3(temp_double_array6);
+
+        getGlobalForces(DeviceIdentifier, temp_double_array, temp_double_array2, temp_double_array3);
+        globalSpringForceD = DoubleArrayToVector3(temp_double_array3);
 
 
 

@@ -1,18 +1,18 @@
 {
     "success": true,
     "tipOffsetMm": {
-        "x": 1.4760260581970215,
-        "y": -0.08931583166122437,
-        "z": -32.42042922973633
+        "x": -0.5099585652351379,
+        "y": 20.381250381469728,
+        "z": 12.777259826660157
     },
     "pivotMm": {
-        "x": -8.892712593078614,
-        "y": -17.524290084838868,
-        "z": 1.8849737644195557
+        "x": 0.8076324462890625,
+        "y": -151.26715087890626,
+        "z": 11.877585411071778
     },
-    "rmsMm": 2.2820627689361574,
-    "sampleCount": 287,
-    "coneHalfAngleDegrees": 36.94617462158203,
-    "timestampUtc": "2026-07-15T06:54:25.6249251+00:00",
-    "message": "Recovered from git commit e68a849; candidate used on 2026-07-15 afternoon."
+    "rmsMm": 1.904982328414917,
+    "sampleCount": 247,
+    "coneHalfAngleDegrees": 35.29813766479492,
+    "timestampUtc": "2026-07-22T13:17:19.6177068+00:00",
+    "message": "Tip offset calibration solved."
 }

@@ -1,0 +1,18 @@
+{
+    "success": true,
+    "tipOffsetMm": {
+        "x": 0.9324420690536499,
+        "y": 34.22659683227539,
+        "z": 6.303267478942871
+    },
+    "pivotMm": {
+        "x": 17.13953399658203,
+        "y": -2.687455892562866,
+        "z": 50.85898971557617
+    },
+    "rmsMm": 1.5390716791152955,
+    "sampleCount": 217,
+    "coneHalfAngleDegrees": 38.878700256347659,
+    "timestampUtc": "2026-07-21T12:25:56.4920186+00:00",
+    "message": "Tip offset calibration solved."
+}

@@ -54,6 +54,64 @@ public class CircleGraphic : MaskableGraphic
 }
 
 [RequireComponent(typeof(CanvasRenderer))]
+public class RingGraphic : MaskableGraphic
+{
+    [Range(12, 128)] public int segments = 64;
+    [Range(1f, 20f)] public float thickness = 5f;
+
+    protected override void OnPopulateMesh(VertexHelper vh)
+    {
+        vh.Clear();
+
+        Rect rect = rectTransform.rect;
+        Vector2 center = rect.center;
+        float outerRadiusX = Mathf.Max(0f, rect.width * 0.5f);
+        float outerRadiusY = Mathf.Max(0f, rect.height * 0.5f);
+        float innerRadiusX = Mathf.Max(0f, outerRadiusX - Mathf.Max(1f, thickness));
+        float innerRadiusY = Mathf.Max(0f, outerRadiusY - Mathf.Max(1f, thickness));
+        int count = Mathf.Max(12, segments);
+
+        for (int i = 0; i < count; i++)
+        {
+            float a0 = Mathf.PI * 2f * i / count;
+            float a1 = Mathf.PI * 2f * (i + 1) / count;
+            int start = vh.currentVertCount;
+            AddVertex(vh, center + EllipsePoint(innerRadiusX, innerRadiusY, a0));
+            AddVertex(vh, center + EllipsePoint(outerRadiusX, outerRadiusY, a0));
+            AddVertex(vh, center + EllipsePoint(outerRadiusX, outerRadiusY, a1));
+            AddVertex(vh, center + EllipsePoint(innerRadiusX, innerRadiusY, a1));
+            vh.AddTriangle(start, start + 1, start + 2);
+            vh.AddTriangle(start, start + 2, start + 3);
+        }
+    }
+
+    private static Vector2 EllipsePoint(float radiusX, float radiusY, float angle)
+    {
+        return new Vector2(Mathf.Cos(angle) * radiusX, Mathf.Sin(angle) * radiusY);
+    }
+
+    private void AddVertex(VertexHelper vh, Vector2 position)
+    {
+        UIVertex vertex = UIVertex.simpleVert;
+        vertex.color = color;
+        vertex.position = position;
+        vh.AddVert(vertex);
+    }
+
+    protected override void OnValidate()
+    {
+        base.OnValidate();
+        SetVerticesDirty();
+    }
+
+    protected override void OnRectTransformDimensionsChange()
+    {
+        base.OnRectTransformDimensionsChange();
+        SetVerticesDirty();
+    }
+}
+
+[RequireComponent(typeof(CanvasRenderer))]
 public class ArrowGraphic : MaskableGraphic
 {
     public float shaftThickness = 12f;

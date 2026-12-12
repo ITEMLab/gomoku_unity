@@ -965,15 +965,11 @@ MonoBehaviour:
   unityBoard: {fileID: 2009422182}
   practiceModeKey: 48
   manualModeKey: 49
-  aiAssistModeKey: 50
-  remoteControlModeKey: 51
-  sharedXaiModeKey: 52
-  xaiBlockModeKey: 53
-  xaiAttractModeKey: 54
-  xaiHapticBlockModeKey: 55
-  xaiHapticAttractModeKey: 56
-  explicitXaiOnlyModeKey: 57
+  conflictNoneModeKey: 50
+  conflictRepulsiveModeKey: 51
+  conflictAttractiveModeKey: 52
   forceTestModeKey: 292
+  explicitXaiToggleKey: 101
   forceTestAttractiveKey: 97
   forceTestRepulsiveKey: 114
   xaiForceVisualizationToggleKey: 118
@@ -981,8 +977,7 @@ MonoBehaviour:
   xaiMoveMarkerToggleKey: 99
   virtualTouchKey: 32
   shadowToggleKey: 115
-  resetCalibrationKey: 114
-  resetCalibrationAltKey: 8
+  resetCalibrationKey: 99
   newGameKey: 110
   autoStartCalibration: 1
   markerSize: 0.02
@@ -1002,6 +997,12 @@ MonoBehaviour:
   experimentRandomSeed: 0
   experimentLogDirectory: C:\Users\hitlab\Desktop\dys-gomoku-unity-2026\Data
   hapticStreamHz: 100
+  practiceSession: 0
+  enableGameTimeLimit: 1
+  practiceGameTimeLimitSeconds: 180
+  extendedPracticeGameTimeLimitSeconds: 600
+  gameTimeLimitSeconds: 420
+  gameTimeWarningSeconds: 10
   showScreenControlButtons: 0
   controlButtonsPanel: {fileID: 0}
   stylusShadowVisible: 1
@@ -1014,9 +1015,9 @@ MonoBehaviour:
   startupInputDelay: 1
   touchDebounceSeconds: 0.45
   undoDebounceSeconds: 0.3
-  requireStylusLiftBetweenTouches: 1
-  stylusTouchReleaseDistance: 0.01
-  stylusTouchReleaseHoldSeconds: 0.08
+  requireStylusLiftBetweenTouches: 0
+  stylusTouchReleaseDistance: 0.002
+  stylusTouchReleaseHoldSeconds: 0.03
   stylusTouchAssociationDistance: 0.015
   stylusTouchAssociationCells: 1.25
   usePressPositionStabilization: 1
@@ -1039,6 +1040,10 @@ MonoBehaviour:
   remoteMaxMoveSeconds: 8
   lockRemoteStylusVisualRotation: 1
   remoteStylusEulerAngles: {x: 0, y: 0, z: 0}
+  xaiFeedbackSpringStiffnessNewtonsPerMeter: 50
+  xaiFeedbackMaxTotalForceNewtons: 3
+  xaiFeedbackMinForceNewtons: 0.25
+  xaiFeedbackSmoothingSeconds: 0.12
   xaiGuideBaseForce: 0.004
   xaiGuideMaxForce: 0.018
   xaiGuideRangeCells: 3
@@ -1382,7 +1387,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuGridDrawer
   boardRect: {fileID: 1247089034}
   lineParent: {fileID: 441002115}
-  boardSize: 12
+  boardSize: 13
   lineThickness: 3
   lineColor: {r: 0.1, g: 0.06, b: 0.025, a: 1}
 --- !u!4 &818163553
@@ -2828,7 +2833,7 @@ MonoBehaviour:
     Calibration
     4 top-left: --
 
-    Next: 1   Modes: 1/2/3/4/5/6/7/8   New: N   Calib Reset:
+    Next: 1   Modes: 0/1/2/3/4, F11=10, E=XAI   New: N   Calib Reset:
     R'
 --- !u!1 &1711373045
 GameObject:
@@ -3481,7 +3486,7 @@ MonoBehaviour:
   blackStonePrefab: {fileID: 579029536502821205, guid: b7f6a46905cf069469c4b6d8e029c742, type: 3}
   whiteStonePrefab: {fileID: 8019846267180406937, guid: d24de594d4a020a4aa85986c8bfc26bf, type: 3}
   aiSuggestionPrefab: {fileID: 525827001865909582, guid: 5c69aa6cd32431144b8ff02a2db76029, type: 3}
-  boardSize: 12
+  boardSize: 13
   localAiMove: 0
   resetOnStart: 1
   showApiSuggestionMarker: 1
@@ -3612,7 +3617,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::GomokuApiClient
   serverUrl: http://127.0.0.1:5000
   apiMode: 0
-  boardSize: 12
+  boardSize: 13
   playout: 400
   humanPlayer: 1
   aiPlayer: 2
